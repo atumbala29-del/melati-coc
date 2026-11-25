@@ -1,0 +1,24 @@
+CHANGESET VERIFICATION
+- Source baseline: Melati_Wall_Price_UNKNOWN_Fix_20261110_FullSource.zip
+- Modified: src/core/VisionEngine.cpp, src/core/RuntimeEngine.cpp,
+  tests/automation_tests.cpp
+- New: README_WALL_RESOURCE_IDENTITY_FIX_20261110.txt
+- No data/ or user settings included
+
+SOURCE REVIEW
+[PASS] Gold/Elixir independently detected on one screenshot
+[PASS] Collision resolution rejects overlapping matches and retries other role
+[PASS] Icon validation checks resource-color dominance and coherent blob
+[PASS] UpgradeMorePair::valid() still requires two distinct button locations
+[PASS] UNKNOWN does not become ACTIVE; NOT_FOUND blocks payment
+[PASS] Failure screenshot retained under temp with max 10 files
+
+PYTHON/OPENCV FIXTURE CHECKS
+[PASS] Upgrade Gold fixture (1x, 2x): Gold accepted, Elixir rejected
+[PASS] Upgrade Elixir fixture (1x, 2x): Elixir accepted, Gold rejected
+
+LIMITATION
+C++ UI regression tests added to tests/automation_tests.cpp but cannot be run
+in this Linux environment: Qt6 is not available. Windows build and live MEmu
+recognition are NOT validated here. A real screenshot from the failing live
+session is required to assert exact accuracy for that session's installed assets.

@@ -1,0 +1,36 @@
+MELATI COMPACT DESKTOP - VERIFIKASI
+Tanggal: 2026-09-10
+
+PASS: Native C++/Qt 6.4.2 compile dan link untuk review UI.
+PASS: MainWindow dan main.cpp dikompilasi dengan MELATI_LICENSE_ENFORCEMENT=1
+      dan MELATI_HARDENED_RELEASE=1 pada target pemeriksaan terpisah.
+PASS: Lima halaman utama dan sepuluh halaman Tools.
+PASS: Ukuran 720x520, 740x520, 900x660 dalam bahasa Indonesia dan English.
+PASS: Skala Qt 100% dan 150%.
+PASS: Form flow dibuka/dilipat pada ukuran yang diuji.
+PASS: Tidak ada overflow horizontal pada area scroll dan daftar aset yang diuji.
+PASS: Lebar tombol teks yang terlihat memenuhi pemeriksaan font metrics Qt.
+PASS: Navigasi bagian Tools membuka halaman yang sesuai.
+PASS: Pencarian aset, filter Heroes, serta lipat/buka kelompok aset.
+PASS: Hasil pencarian memilih aset terkait untuk panel preview.
+PASS: Pergantian bahasa mempertahankan konfigurasi dan lineup yang diperiksa.
+PASS: Tombol Start/Stop/Attack mengirim sinyal pada widget uji terpisah.
+PASS: Kartu/pilihan mode dapat dipilih.
+PASS: Panah skill hero memperbarui nilai 4 -> 5 -> 4.
+PASS: Window tersimpan dari versi 4 berukuran 1100x760 dimigrasikan ke ukuran
+      compact, termasuk saat ukuran logis layar lebih kecil dari minimum window.
+PASS: 62 pemeriksaan token source builder dan 9 file wajib tersedia.
+PASS: Seluruh 22 file src/core dan LicenseManager identik dengan baseline.
+PASS: ZIP dan checksum source diverifikasi saat pengemasan.
+
+Preview berasal dari widget Qt yang dijalankan, menggunakan data contoh terpisah.
+Tidak ada perintah emulator atau koneksi lisensi live pada harness review.
+Gambar huruf, nilai profil, status lisensi, dan log preview merupakan data contoh.
+
+Lingkungan review: Linux/offscreen Qt, font Inter sebagai fallback.
+Build Windows/MSVC, Windows DPAPI, font Segoe UI asli, serta operasi bot MEmu
+belum dijalankan di lingkungan pengerjaan ini. Jalankan APPLY_AND_BUILD.bat
+pada workspace Windows yang sudah memiliki dependensi build.
+
+Revamp tidak mengubah algoritme OCR, battle, runtime, recovery, flow, profil,
+atau pengelola lisensi. Production enforcement/hardening tetap ON.

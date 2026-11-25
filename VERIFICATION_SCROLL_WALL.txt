@@ -1,0 +1,58 @@
+CONFIGURABLE SCROLL / WALL FLOW - 25 October 2026
+Baseline: Melati_v1.0.0_DEVELOPER_OFFLINE_SOURCE.zip, Library version 3
+Baseline SHA256: 2ecd510d9471cf8d034b61fcf705410b515950d4939b2845ff805761d289cc4f
+
+IMPLEMENTED
+- Shared SCROLL parsing, validation, resolution scaling and bounded execution.
+- Position X/Y, finger direction, distance, duration, count, settle time and
+  optional stop-on-visible role. Generic, rank, custom and battle integrations.
+- Tools > Wall Flow with editable/reorderable/deletable CLICK_ROLE/WAIT/SCROLL
+  steps, atomic JSON storage and a default preserving the old Wall swipe lane.
+- Both wall upgrade modes call the configured preparation flow. The duplicated
+  hardcoded wall-search scrolling loops were removed.
+- Existing SWIPE_UP/DOWN aliases retain their geometry, count clamp and timing.
+- Snapshot prevents mid-session edits from changing the running Wall flow.
+- A target visible initially requires no gesture; the final allowed gesture
+  is followed by a detection check. Missing role/capture/ADB errors fail closed.
+- Empty saved Wall flow intentionally disables wall upgrades. Malformed data
+  reports an error rather than silently reinstating default actions.
+- Native compact editor, screenshot path preview, clickable start position,
+  Indonesia/English labels, controls locked during runtime and restored on Stop.
+- New MSVC source compilation explicitly uses UTF-8; BAT entry points retained.
+
+PASS - BUILD AND FOCUSED REGRESSIONS
+- Full application compiled and linked with GCC 13.3, Qt 6.4.2, OpenCV 4.6 on Linux.
+  Developer Offline ON; License Enforcement OFF.
+- 61 checks in tests/scroll_tests.cpp passed on the final source.
+- Tested legacy aliases/counts; 720p/1080p/horizontal coordinates; boundary and
+  invalid-value rejection; exact ADB argument payloads; zero/early/final target
+  matches; exact retry limit; Stop; missing role; capture/resolution errors;
+  ADB failure; fixed-count operation without target scans; legacy timing.
+- Tested default load without writes; file roundtrip/unknown metadata retention;
+  empty flow; malformed file; rejected writes preserving previous data.
+- Tested native editor save/cancel/validation, pixel preview, all scroll values,
+  persisted reordering without duplicated rows, per-step delete, runtime lock
+  and unlock, compact list/dialog fit, and translations.
+- Driver linked against the complete application objects opened the actual
+  720x520 MainWindow, selected Wall Flow, and rendered its editor in ID/EN
+  at 100% and 150% display scaling.
+- Native preview files are in preview/scroll. Plain mint capture in the isolated
+  dialog test is synthetic; the full editor preview does not use game data.
+- No user profile, asset, emulator, or license server was used in testing.
+
+LIMITS
+- Windows/MSVC compilation, BAT/PowerShell execution and MEmu/CoC gameplay were
+  not run here. Build the Windows EXE with BUILD_DEVELOPER_OFFLINE.bat on the
+  existing PC toolchain. Linux compilation does not validate Windows deployment.
+- Gesture/target regressions use fake command, capture and detection callbacks.
+  They verify ordering and boundaries, not recognition accuracy on a live game.
+- Flow Wall is global, consistent with the existing shared flow files.
+
+REPRODUCE FOCUSED TESTS (Qt6 and OpenCV development packages required)
+  cmake -S . -B build-scroll-check -DMELATI_DEVELOPER_OFFLINE=ON
+        -DMELATI_LICENSE_ENFORCEMENT=OFF -DMELATI_SCROLL_TESTS=ON
+  cmake --build build-scroll-check --config Release
+  ctest --test-dir build-scroll-check -C Release --output-on-failure
+
+Earlier VERIFICATION_DEVELOPER.txt describes historical deliveries, not reruns
+of the entire old test suite during this scroll change.

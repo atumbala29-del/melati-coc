@@ -1,0 +1,10 @@
+DASHBOARD 2.0 — CHANGESET VALIDATION
+- Source baseline: Melati_Wall_Counter_Runtime_Fix_20261111_FullSource.zip
+- Modified: src/pages/DashboardPage.cpp, src/pages/DashboardPage.h, src/Theme.h,
+  src/UiLanguage.cpp, tests/automation_tests.cpp, tests/test_upgrade_more_only.py.
+- Added: README_DASHBOARD_2_20261111.txt, tests/test_dashboard_v2.py.
+- RuntimeEngine, AutomationConfig, VisionEngine and ProfileManager untouched.
+- Portable tests: PASS.
+- Qt/MSVC Windows build: NOT RUN.
+- MEmu live runtime: NOT RUN.
+- Package verification: see SHA256 manifest and ZIP CRC.

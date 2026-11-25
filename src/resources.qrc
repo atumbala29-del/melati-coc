@@ -1,0 +1,8 @@
+<RCC>
+  <qresource prefix="/ui">
+    <file alias="dropdown_arrow.png">assets/dropdown_arrow.png</file>
+    <file alias="studio_down.png">assets/studio_down.png</file>
+    <file alias="studio_up.png">assets/studio_up.png</file>
+    <file alias="studio_check.png">assets/studio_check.png</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,64 @@
+WALL FLOW + DYNAMIC PRICE TRACKING - 10 November 2026
+
+BASE
+Source: Melati_UpgradeMore_Dynamic_FullSource.zip
+Input SHA256: f33b55ea1bce5b6996bed3dc9a42a40803b69ea0fd6c2b1f6595fc3a9158dd5f
+Latest source files were retained. Missing CMake/build/logo support was restored
+from the earlier complete Developer Offline source bundle. No older src files
+replaced newer source. User data and installed dependencies are not in this ZIP.
+
+PASS
+- Full Developer Offline application compiled and linked with GCC 13.3,
+  Qt 6.4.2, OpenCV 4.6 on Linux. License enforcement OFF.
+- MelatiScrollTests: PASS 85 checks.
+- MelatiAutomationTests: PASS 145 checks.
+- Total: 230 checks.
+- Existing scroll coordinates, retries, Stop, file persistence, and compact
+  editor behavior; worker gates/OCR, target execution, and native UI controls.
+- Version 1/2 Wall Flow migration, custom metadata preservation, no duplicates,
+  empty flow stays disabled, intentional removal of optional close persists.
+- Mandatory single Wall selection after worker checkpoint; optional missing
+  popup is skipped; capture/ADB failure is not skipped; Stop after selection
+  prevents popup actions; required role failure prevents later steps.
+- Actual cropped Gold/Elixir buttons from the report: white prices recognized,
+  recolored red digits recognized, moving buttons reacquired at new coordinates,
+  changed row/order accepted, wrong resource rejected, blank old positions and
+  blank AUTO/manual price areas fail closed, resolution changes scale crops.
+- Profile save/load preserves crop and adjustable color thresholds; native
+  color form remains within 590 px, advanced fields expand with vertical scroll.
+- Native Wall Flow and Upgrade More screens rendered and visually inspected.
+
+RUNTIME DESIGN
+All Gold/Elixir reads re-match button positions on the current frame.
+The old readUpgradeMoreLockedState path is removed. Resource status and Add
+Wall come from the same captured frame, with at most 3 retries if unreadable.
+After Add/Remove and immediately before upgrade, states are acquired again.
+Unknown state is never selected for spending. Logs report actions/current states.
+Both Wall upgrade modes call the same explicit, validated preparation flow;
+there is no duplicate hidden Wall click or Builder reopening after Close Popup.
+
+LIMITS
+No Windows/MSVC compilation, BAT/PowerShell execution, live ADB, MEmu, or CoC
+session was run here. Synthetic relocation/recoloring of real cropped controls
+is regression evidence, not validation of every game layout. Price reading is
+color/component classification, not numeric OCR. Proper role templates and
+price crops remain necessary. AUTO retains an icon-relative upper price-area
+heuristic; manual areas and color settings handle layout/color differences.
+Add Wall retains its existing text-color detector. Building/Hero/Troops flows
+and the worker OCR implementation are unchanged.
+
+REPRODUCE (Qt6/OpenCV development libraries and Tesseract required)
+cmake -S . -B build-check -DMELATI_DEVELOPER_OFFLINE=ON
+      -DMELATI_LICENSE_ENFORCEMENT=OFF -DMELATI_SCROLL_TESTS=ON
+      -DMELATI_AUTOMATION_TESTS=ON
+cmake --build build-check --config Release
+ctest --test-dir build-check -C Release --output-on-failure
+
+For MelatiAutomationTests, copy the executable to an isolated fixture directory
+outside any live Melati installation and set MELATI_TEST_FIXTURE_DIR to that
+executable's absolute directory before running it. Optional first argument:
+absolute output path for native test screenshots. It writes fake profiles and
+assets only in that isolated test directory. Never run it beside live user data.
+
+Source hashes: SOURCE_SHA256SUMS.txt
+Native previews: preview/wall_price_20261110/

@@ -1,0 +1,19 @@
+WORKER CHECK FIX - VERIFICATION 2026-11-10
+
+Source/package checks:
+- ZIP full source contains all source C++ files, build BAT and dependencies instructions.
+- No user runtime data/ configuration is shipped.
+- Worker config is saved explicitly and counter ROI is persisted by SAVE CROP.
+- Missing/disabled indicator and missing/invalid ROI remain fail closed.
+
+Local OCR checks (Python/OpenCV equivalent preprocessing + Tesseract):
+- Original 1/5 game counter cropped to digits: two independent OCR variants
+  returned 1/5 with confidence >= 50/100.
+- Original 1/5 game counter including thin outer border: two variants
+  returned 1/5 with confidence >= 50/100.
+- Oversized game crop and slash-less OCR samples did not reach two valid votes.
+- Synthetic fractions 6/6, 1/6, 0/5, 2/5, 5/5 produced multiple agreeing
+  votes. 0/5 remains valid but NOT ready, so upgrade is blocked.
+
+No native Qt/MSVC Windows or MEmu build is available in this runtime.
+Compile and runtime validation on the user's Windows machine is still required.

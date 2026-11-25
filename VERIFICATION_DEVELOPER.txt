@@ -1,0 +1,165 @@
+COMPACT GARDEN / PROFILE / ASSET EDITOR / SESSION - 29 September 2026
+Baseline: preceding Developer Offline asset-gallery full-source delivery.
+Baseline ZIP SHA256: 723b38c2752c47f04014142f234280516e813947531f9d93a9ebcfea42e5beef
+
+PASS - Native application and isolated integration tests
+- Full current application compiled/linked on Linux with Qt6.4.2, OpenCV4.6,
+  GNU C++13.3, Developer Offline ON and License Enforcement OFF.
+- Test driver linked against all 19 non-main application objects.
+- Each display-scale run (100%, 150%) passed 82 checks, including saved preview
+  checks. These counts are checks, not 82 independent end-to-end scenarios.
+- Profile: selecting a dropdown does not switch active profile; Save targets
+  active profile; Load switches data/context; pending badge and footer update.
+- Real filesystem write failure against isolated fixture storage shows save
+  failure. An unrelated successful autosave does not clear that failure;
+  successful full Save clears it. Failed spell-mode autosave retains selection.
+- Editor: four metadata fields persist; empty name/invalid confidence rejected;
+  Cancel writes nothing; inline validation and selection retention work.
+- Editing preserves ID, image bytes, geometry, search scope, unknown metadata,
+  and saved lineup references/quantities. Existing lineup deployment types are
+  intentionally not rewritten after a library category change.
+- Primary image selection preserves the old primary as a variant. No-op,
+  stale/missing image, malformed library, and missing asset cases are covered.
+- Previous per-image deletion regressions pass, including shared/external file
+  protection, last-image guard, primary promotion and whole-asset Delete.
+- Runtime signals update session counters without OCR/screenshot polling;
+  duplicate running signals do not reset; elapsed time advances and freezes;
+  stopped sessions ignore late events; the next start resets counters/time.
+- The session duration tooltip retains its original session profile.
+- New asset editing controls and profile controls lock while running.
+- Actual RuntimeEngine start with controlled fake ADB failure returns to stopped
+  with zero battle/recovery counts. No license cache is created.
+- Both languages and all five main pages fit 720x520 without horizontal scroll.
+  Editor, profile pending state, gallery controls, dashboard, settings, lineup,
+  and log were rendered/inspected at 100% and/or 150% display scale.
+- All 62 existing public source-content guards pass with the new color token.
+- Developer PowerShell builder parses with no syntax errors; BAT CRLF preserved.
+- Source hash manifest and full-source archive verified before delivery.
+
+SCOPE AND LIMITS
+- Test fixtures are isolated; no user data, emulator or CoC gameplay was used.
+- Battle/recovery counter tests inject structured runtime signals; actual game
+  action counts still require a normal session on the user's Windows setup.
+- Runtime/Battle edits add event notifications only. OCR, vision, licensing and
+  saved profile/asset schemas are unchanged from the baseline.
+- Asset saves use existing QSaveFile but add no multi-process asset-library lock.
+  Concurrent asset editing from separate instances was not tested.
+- Windows/MSVC, BAT/PowerShell execution, Windows display/font rendering and
+  deployment were not executed in Linux. Use BUILD_DEVELOPER_OFFLINE.bat on
+  the existing Windows build workspace to produce MelatiDeveloper.exe.
+- Earlier verification below is historical and describes earlier revisions.
+
+PREVIOUS ASSET GALLERY VERIFICATION
+ASSET IMAGE GALLERY - 27 September 2026
+Baseline: preceding Developer Offline navy/teal full-source delivery.
+Baseline ZIP SHA256: 58186992f844f2d2d61f8b8b89d4e50a4599e4b10310dd7eee16a8213ac30070
+
+PASS - Native application build and integration tests
+- Full current application compiled/linked with Qt6.4.2/OpenCV4.6 and GNU C++13
+  on Linux, Developer Offline ON and License Enforcement OFF.
+- Test driver linked against all 19 non-main application objects.
+- 38 checks passed against isolated synthetic fixture data, including:
+  * Middle variant removal deletes only its file/reference.
+  * Adding a new variant after deletion preserves the surviving image bytes.
+  * Primary deletion promotes a remaining image, preferring an existing file.
+  * ID, role, confidence, geometry and unknown JSON metadata survive deletion.
+  * Last-image and stale-reference requests leave metadata/files unchanged.
+  * Missing-file references can be removed; shared files stay available.
+  * External paths and symlinks outside the managed folder retain their files.
+  * Malformed JSON is rejected without overwriting it or deleting images.
+  * Whole-asset deletion still removes the asset and all its owned images.
+  * Reload preserves the resulting metadata.
+  * Actual UI thumbnail selection changes preview without rewriting the library.
+  * English/Indonesian captions, No/Yes confirmations, selection retention,
+    primary promotion, final-image disable state and whole Delete work.
+  * Saved lineup references survive a per-image deletion.
+  * Window 720x520 has no horizontal inspector overflow; the final thumbnail's
+    Delete button is fully reachable using the vertical scrollbar.
+- Three actual Qt previews saved; tall and minimum-window views inspected.
+- Existing 62 public source-content guards pass after this revision.
+- Developer PowerShell script parses without syntax errors after its metadata
+  edit. Windows scripts have not been executed here.
+
+SCOPE AND LIMITS
+- No user data or gameplay actions were used in these tests.
+- Gameplay, OCR, runtime, licensing and window sizing source remain unchanged
+  from the navy/teal baseline. Only asset handling, gallery UI and strings changed.
+- Atomic metadata save uses existing QSaveFile. This does not add multi-process
+  locking; simultaneous library editing from separate instances was not tested.
+- Windows/MSVC build, Windows file locking and Windows font rendering were not
+  tested. Build with BUILD_DEVELOPER_OFFLINE.bat on the existing Windows PC.
+- Earlier verification below is historical; unrelated checks were not repeated.
+
+PREVIOUS PALETTE VERIFICATION
+PALETTE REVISION - 27 September 2026
+- Native Qt application rebuilt and linked successfully after the color edit.
+- Eight actual Qt previews rendered: Dashboard EN/ID, Settings, Lineup, Visual
+  Assets, Standard Flow, Log, and minimum window 720x520.
+- Dashboard, Settings, Lineup, Assets, Flow and minimum window visually checked.
+- Font sizes and control size/padding definitions retained. Developer panel
+  gains a colored background and border with the existing compact corner size.
+- All core/license source files, MainWindow, main, UiLanguage, DashboardPage and
+  CMake are byte-identical to the preceding Developer Offline delivery.
+- Studio icons, ToggleSwitch and the Tools category foreground change only RGB
+  colors. Existing public source guards remain valid after palette token update.
+- UI_REVISION=COMPACT_NAVY_TEAL_2026_09_27 in both build scripts.
+- The prior offline behavioral checks below were not repeated for this palette
+  change. Windows/MSVC build still needs to run on the user's PC.
+
+PREVIOUS DEVELOPER OFFLINE VERIFICATION
+MELATI v1.0.0 - DEVELOPER OFFLINE - VERIFICATION
+Date: 27 September 2026 (Asia/Jakarta)
+Baseline: Melati_v1.0.0_COMPACT_DESKTOP_SOURCE.zip
+Baseline SHA256: 9a5ecd8dc452422922360d2df6bbe0412607d64fcfba8389dab0d48b7ebef228
+
+PASS - Native Qt build
+- Complete application configured, compiled, and linked with GNU C++13.3,
+  Qt6.4.2 and OpenCV4.6 under Linux.
+- Actual source CMake used with Developer Offline ON, License Enforcement OFF.
+- 20 translation units; zero LicenseManager/LicenseDialog compilation units.
+- License classes/API endpoint/NetworkAccessManager absent from application
+  binary; Qt6Network and libsodium absent from resolved linked dependencies.
+- Enabling Developer Offline and License Enforcement together fails configure.
+
+PASS - Runtime/UI smoke tests
+- Test driver linked against all 19 non-main objects of the actual application.
+- Direct dashboard startup, no activation modal or license QObject.
+- Developer title, status bar and dashboard; no LicenseStrip/countdown.
+- Dashboard and runtime objects present; all 10 Tools sections available.
+- Indonesia/English at 720x520 and 740x520; no horizontal dashboard overflow.
+- Tests run at 100% and 150% display scaling.
+- Start button reaches actual RuntimeEngine and local ADB execution without
+  licensing. A controlled fake ADB returns failure immediately; runtime returns
+  to STOPPED. No game/emulator is operated by this test.
+- Fresh case: no license cache is created.
+- Existing-cache case: intentionally invalid cache is ignored and unchanged.
+- No delayed license modal after event-loop wait.
+- Each run: 21 checks, Failures: 0.
+- A test-only dynamic socket/DNS probe blocks Internet socket creation and
+  records attempts; zero socket/connect/DNS attempts observed in either run.
+  This observation covers tested startup/UI/controlled ADB failure only.
+  A system-wide syscall trace was unavailable (ptrace denied).
+
+PASS - Source regression and build configuration
+- All core sources unchanged except RuntimeEngine's developer startup banner.
+- Entire src/license directory remains byte-identical to public baseline.
+- Public builder explicitly uses License Enforcement ON and Developer OFF.
+- All 62 existing public source-content guards still pass.
+- New BAT uses CRLF and ASCII. Developer PowerShell script has zero syntax
+  errors under tree-sitter-powershell (this is parsing, not Windows execution).
+- Builder checks installed dependencies, direct EXE imports, package contents,
+  and copied Tesseract; outputs independent executable/folder/build metadata.
+- Staged deployment preserves previous developer output as a timestamped
+  backup; developer data takes priority on rebuild. No forced process kill.
+
+LIMITS
+- Windows/MSVC compiler, BAT/PowerShell execution, windeployqt, dumpbin and
+  deployment rollback have not been executed in this Linux environment.
+- Actual MEmu/CoC gameplay, Windows networking and Windows font rendering have
+  not been tested here. Run BUILD_DEVELOPER_OFFLINE.bat on the existing Windows
+  build workspace to generate the Windows executable.
+- Compile flag MELATI_HARDENED_RELEASE is exercised by the Windows/MSVC branch;
+  the native Linux validation does not prove Windows linker hardening.
+- Previous compact-desktop screenshots 01-11 are public-edition references.
+  preview/12_developer_offline.png is this edition's actual native Qt capture
+  with test profile data at 150% scaling.

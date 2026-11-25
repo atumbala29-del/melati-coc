@@ -1,0 +1,1406 @@
+#include "MainWindow.h"
+
+#include "Theme.h"
+#include "UiLanguage.h"
+#include "widgets/Studio.h"
+#include <QMenu>
+#include <QStatusBar>
+#include <QShortcut>
+#include "core/ProfileManager.h"
+#include "core/AssetLibrary.h"
+#include "core/RuntimeEngine.h"
+#ifdef MELATI_LICENSE_ENFORCEMENT
+#include "license/LicenseDialog.h"
+#include "license/LicenseManager.h"
+#endif
+#include "pages/ConfigPage.h"
+#include "pages/DashboardPage.h"
+#include "pages/LineupPage.h"
+#include "pages/ToolsPage.h"
+
+#include <QButtonGroup>
+#include <QColor>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFrame>
+#include <QFileInfo>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QIcon>
+#include <QLabel>
+#include <QList>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QApplication>
+#include <QClipboard>
+#include <QPushButton>
+#include <QPlainTextEdit>
+#include <QPair>
+#include <QPainter>
+#include <QPixmap>
+#include <QDateTime>
+#include <QCloseEvent>
+#include <QFile>
+#include <QFileDialog>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLockFile>
+#include <QMoveEvent>
+#include <QResizeEvent>
+#include <QSaveFile>
+#include <QScreen>
+#include <QSignalBlocker>
+#include <QStackedWidget>
+#include <QStyle>
+#include <QTimer>
+#include <QTextStream>
+#include <QSettings>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QWidget>
+
+#include <memory>
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+{
+#ifdef MELATI_DEVELOPER_OFFLINE
+    setWindowTitle("Melati v1.0.0 - Developer Offline");
+#elif defined(MELATI_HARDENED_RELEASE) && defined(MELATI_LICENSE_ENFORCEMENT)
+    setWindowTitle("Melati v1.0.0");
+#elif defined(MELATI_HARDENED_RELEASE)
+    setWindowTitle("Melati - Rank Battle Guard v33.3 | Hardened v34.6");
+#else
+    setWindowTitle("Melati - Rank Battle Guard v33.3");
+#endif
+
+    const QString appDir = QCoreApplication::applicationDirPath();
+    UiLanguage::initialize(appDir);
+    UiLanguage::install(qApp);
+    QString appIconPath = QDir(appDir).filePath("logo.ico");
+    if (!QFileInfo::exists(appIconPath))
+        appIconPath = QStringLiteral("D:/Melati COC/logo.ico");
+    if (!QIcon(appIconPath).isNull())
+        setWindowIcon(QIcon(appIconPath));
+    // Compact desktop baseline: tabs and dense controls fit beside the emulator.
+    resize(740, 520);
+    setMinimumSize(720, 520);
+    qApp->setPalette(Theme::palette());
+    setStyleSheet(
+        Theme::styleFor(
+            UiLanguage::isModernSkin()
+        )
+    );
+
+#ifdef MELATI_LICENSE_ENFORCEMENT
+    licenseManager = new LicenseManager(this);
+    LicenseDialog licenseDialog(licenseManager, this);
+    if (licenseDialog.exec() != QDialog::Accepted)
+    {
+        // MainWindow belum membangun Dashboard pada titik ini. Jika aktivasi
+        // dibatalkan, cegah window kosong sempat muncul ketika main() memanggil show().
+        setAttribute(Qt::WA_DontShowOnScreen, true);
+        QTimer::singleShot(0, qApp, []()
+        {
+            QCoreApplication::quit();
+        });
+        return;
+    }
+#endif
+
+    profileManager = new ProfileManager(this);
+    assetLibrary = new AssetLibrary(this);
+
+    m_windowStateSaveTimer = new QTimer(this);
+    m_windowStateSaveTimer->setSingleShot(true);
+    m_windowStateSaveTimer->setInterval(350);
+    connect(m_windowStateSaveTimer, &QTimer::timeout, this, &MainWindow::saveWindowState);
+    loadWindowState();
+
+    auto *runtimeEngine =
+        new RuntimeEngine(
+            profileManager,
+            assetLibrary,
+            this
+        );
+    m_primaryRuntime = runtimeEngine;
+    m_secondaryRuntime = new RuntimeEngine(profileManager, assetLibrary, this);
+
+#ifdef MELATI_LICENSE_ENFORCEMENT
+    connect(
+        licenseManager,
+        &LicenseManager::licenseInvalidated,
+        this,
+        [this, runtimeEngine](const QString &reason)
+        {
+            stopAllInstances();
+
+            if (m_licenseRecoveryOpen)
+                return;
+
+            m_licenseRecoveryOpen = true;
+            const QString activationReason = reason.isEmpty()
+                ? QStringLiteral("Lisensi tidak lagi valid. Masukkan License Key baru.")
+                : reason;
+
+            // Jangan tutup EXE saat license habis. Dashboard langsung terkunci oleh
+            // dialog modal sampai user memasukkan license valid yang baru.
+            QTimer::singleShot(0, this, [this, activationReason]()
+            {
+                LicenseDialog recoveryDialog(licenseManager, this, activationReason, false);
+                const int result = recoveryDialog.exec();
+
+                if (result == QDialog::Accepted && licenseManager->currentState().active)
+                {
+                    licenseManager->startHeartbeat();
+                    m_licenseRecoveryOpen = false;
+                    return;
+                }
+
+                m_licenseRecoveryOpen = false;
+                close();
+                QCoreApplication::quit();
+            });
+        }
+    );
+    licenseManager->startHeartbeat();
+#endif
+
+    auto *central = new QWidget(this);
+    setCentralWidget(central);
+
+    auto *rootLayout = new QVBoxLayout(central);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    auto *body = new QWidget(central);
+    body->setObjectName("AppBody");
+    auto *bodyLayout = new QHBoxLayout(body);
+    bodyLayout->setContentsMargins(0, 0, 0, 0);
+    bodyLayout->setSpacing(0);
+
+    auto *contentFrame = new QFrame;
+    contentFrame->setObjectName("ContentArea");
+    auto *contentLayout = new QVBoxLayout(contentFrame);
+    contentLayout->setContentsMargins(0, 0, 0, 0);
+
+    pages = new QStackedWidget(contentFrame);
+
+    dashboardPage = new DashboardPage(profileManager, assetLibrary, pages);
+#ifdef MELATI_LICENSE_ENFORCEMENT
+    const auto updateDashboardLicense = [this](const LicenseState &state)
+    {
+        if (!dashboardPage)
+            return;
+        dashboardPage->setLicenseState(
+            state.active,
+            state.lifetime,
+            state.remainingSeconds,
+            state.expiresAt,
+            state.status,
+            state.deviceId,
+            state.lastVerifiedAt
+        );
+    };
+    updateDashboardLicense(licenseManager->currentState());
+    connect(
+        licenseManager,
+        &LicenseManager::stateChanged,
+        this,
+        updateDashboardLicense
+    );
+#endif
+    dashboardPage->setRememberWindowPositionEnabled(m_rememberWindowPosition);
+    connect(
+        dashboardPage,
+        &DashboardPage::rememberWindowPositionChanged,
+        this,
+        [this](bool enabled)
+        {
+            m_rememberWindowPosition = enabled;
+            saveWindowState();
+        }
+    );
+    configPage = new ConfigPage(profileManager, pages);
+
+    lineupPage = new LineupPage(
+        profileManager,
+        assetLibrary,
+        pages
+    );
+
+    toolsPage = new ToolsPage(
+        profileManager,
+        assetLibrary,
+        pages
+    );
+
+    pages->addWidget(dashboardPage);
+    pages->addWidget(configPage);
+    pages->addWidget(lineupPage);
+    pages->addWidget(toolsPage);
+
+    auto *logsPlaceholder =
+        new QWidget;
+
+    auto *logsLayout =
+        new QVBoxLayout(
+            logsPlaceholder
+        );
+
+    logsLayout->setContentsMargins(
+        10,
+        8,
+        10,
+        8
+    );
+
+    auto *logsTitle = new QLabel(QStringLiteral("Log Runtime"));
+    logsTitle->setObjectName("PageTitle");
+    logsLayout->setSpacing(6);
+    auto *logsSubtitle = new QLabel(
+        QStringLiteral("Cari, filter, atau ekspor log bot.")
+    );
+    logsSubtitle->setObjectName("PageSubtitle");
+
+    auto *toolbarFrame = new QFrame;
+    toolbarFrame->setObjectName("LogToolbar");
+    auto *toolbar = new QVBoxLayout(toolbarFrame);
+    toolbar->setContentsMargins(8, 7, 8, 7);
+    toolbar->setSpacing(5);
+
+    auto *logSearch = new QLineEdit;
+    logSearch->setPlaceholderText(QStringLiteral("Cari dalam log..."));
+    logSearch->setClearButtonEnabled(true);
+    auto *severityFilter = new Studio::ComboBox;
+    severityFilter->setFixedWidth(130);
+    severityFilter->addItem(QStringLiteral("Semua level"), QStringLiteral("ALL"));
+    severityFilter->addItem(QStringLiteral("Info"), QStringLiteral("INFO"));
+    severityFilter->addItem(QStringLiteral("Peringatan"), QStringLiteral("WARNING"));
+    severityFilter->addItem(QStringLiteral("Error"), QStringLiteral("ERROR"));
+    severityFilter->setProperty("uiTranslateItems", true);
+    auto *pauseLog = new QPushButton(QStringLiteral("JEDA LOG"));
+    pauseLog->setObjectName("GhostButton");
+    pauseLog->setCheckable(true);
+    auto *copyLog = Studio::iconAction(Studio::Copy,QStringLiteral("SALIN"));
+    auto *exportLog = Studio::action(QStringLiteral("EKSPOR"),Studio::Save);
+    auto *clearLog = Studio::iconAction(Studio::Trash,QStringLiteral("BERSIHKAN LOG"),true);
+
+    auto *filterRow = new QHBoxLayout;
+    filterRow->setSpacing(5);
+    filterRow->addWidget(logSearch, 1);
+    filterRow->addWidget(severityFilter);
+
+    auto *logActions = new QHBoxLayout;
+    logActions->setSpacing(5);
+    logActions->addWidget(logsTitle,1);
+    logActions->addWidget(pauseLog);
+    logActions->addWidget(copyLog);
+    logActions->addWidget(exportLog);
+    logActions->addWidget(clearLog);
+
+    toolbar->addLayout(filterRow);
+
+    auto *runtimeLog = new QPlainTextEdit;
+    runtimeLog->setObjectName("RuntimeLog");
+    runtimeLog->setReadOnly(true);
+    runtimeLog->setMaximumBlockCount(4000);
+    runtimeLog->setPlaceholderText(QStringLiteral("Log bot akan tampil di sini."));
+
+    // Log tampilan tetap dibatasi lima menit agar penggunaan memori stabil.
+    using RuntimeLogEntry = QPair<QDateTime, QString>;
+    auto logEntries = std::make_shared<QList<RuntimeLogEntry>>();
+    auto logPaused = std::make_shared<bool>(false);
+
+    const auto severityOf = [](const QString &text)
+    {
+        if (text.contains(QStringLiteral("ERROR"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("GAGAL"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("DIBATALKAN"), Qt::CaseInsensitive))
+            return QStringLiteral("ERROR");
+        if (text.contains(QStringLiteral("WARNING"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("PERINGATAN"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("TIMEOUT"), Qt::CaseInsensitive))
+            return QStringLiteral("WARNING");
+        return QStringLiteral("INFO");
+    };
+
+    const auto logMatches = [logSearch, severityFilter, severityOf](const QString &text)
+    {
+        const QString query = logSearch->text().trimmed();
+        const QString wanted = severityFilter->currentData().toString();
+        return (query.isEmpty() || text.contains(query, Qt::CaseInsensitive))
+            && (wanted == QStringLiteral("ALL") || severityOf(text) == wanted);
+    };
+
+    const auto rebuildRuntimeLog = [runtimeLog, logEntries, logPaused, logMatches]()
+    {
+        if (*logPaused)
+            return;
+        runtimeLog->clear();
+        for (const RuntimeLogEntry &entry : *logEntries)
+        {
+            if (logMatches(entry.second))
+                runtimeLog->appendPlainText(entry.second);
+        }
+    };
+
+    const auto pruneRuntimeLog = [logEntries, rebuildRuntimeLog]()
+    {
+        const QDateTime cutoff = QDateTime::currentDateTime().addSecs(-300);
+        bool changed = false;
+        while (!logEntries->isEmpty() && logEntries->first().first < cutoff)
+        {
+            logEntries->removeFirst();
+            changed = true;
+        }
+        if (changed)
+            rebuildRuntimeLog();
+    };
+
+    const auto appendRuntimeLog = [runtimeLog, logEntries, logPaused, logMatches](const QString &message)
+    {
+        const QDateTime now = QDateTime::currentDateTime();
+        const QString formatted = QStringLiteral("[%1] %2").arg(now.toString(QStringLiteral("HH:mm:ss")), message);
+        logEntries->append(qMakePair(now, formatted));
+        if (!*logPaused && logMatches(formatted))
+            runtimeLog->appendPlainText(formatted);
+    };
+
+    const auto clearRuntimeLog = [runtimeLog, logEntries]()
+    {
+        logEntries->clear();
+        runtimeLog->clear();
+    };
+
+    connect(logSearch, &QLineEdit::textChanged, this, [rebuildRuntimeLog]() { rebuildRuntimeLog(); });
+    connect(severityFilter, qOverload<int>(&QComboBox::currentIndexChanged), this, [rebuildRuntimeLog](int) { rebuildRuntimeLog(); });
+    connect(pauseLog, &QPushButton::toggled, this, [pauseLog, logPaused, rebuildRuntimeLog](bool paused)
+    {
+        *logPaused = paused;
+        pauseLog->setText(UiLanguage::translate(
+            paused ? QStringLiteral("LANJUTKAN") : QStringLiteral("JEDA LOG")
+        ));
+        if (!paused)
+            rebuildRuntimeLog();
+    });
+    connect(copyLog, &QPushButton::clicked, this, [runtimeLog]()
+    {
+        QApplication::clipboard()->setText(runtimeLog->toPlainText());
+    });
+    connect(clearLog, &QPushButton::clicked, this, clearRuntimeLog);
+    connect(exportLog, &QPushButton::clicked, this, [this, runtimeLog]()
+    {
+        const QString suggested = QStringLiteral("Melati_Log_%1.txt")
+            .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss")));
+        const QString path = QFileDialog::getSaveFileName(
+            this,
+            QStringLiteral("Ekspor Log Melati"),
+            QDir(QCoreApplication::applicationDirPath()).filePath(suggested),
+            QStringLiteral("Text File (*.txt)")
+        );
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+        {
+            QMessageBox::warning(this, QStringLiteral("Ekspor Log"), QStringLiteral("File log tidak dapat disimpan."));
+            return;
+        }
+        QTextStream stream(&file);
+        stream << runtimeLog->toPlainText();
+    });
+
+    auto *logPruneTimer = new QTimer(this);
+    logPruneTimer->setInterval(2000);
+    connect(logPruneTimer, &QTimer::timeout, this, pruneRuntimeLog);
+    logPruneTimer->start();
+
+    logsLayout->addLayout(logActions);
+    logsSubtitle->hide();
+    logsSubtitle->setParent(logsPlaceholder);
+    logsLayout->addWidget(toolbarFrame);
+    logsLayout->addWidget(runtimeLog, 1);
+
+    pages->addWidget(
+        logsPlaceholder
+    );
+    pages->addWidget(createInstancesPage());
+
+    connect(
+        toolsPage,
+        &ToolsPage::assetLibraryReloaded,
+        this,
+        [this]()
+        {
+            if (!lineupPage)
+                return;
+
+            lineupPage->reloadAssetChoices();
+            lineupPage->reloadFromProfile();
+        }
+    );
+
+    connect(
+        toolsPage,
+        &ToolsPage::customFlowsChanged,
+        dashboardPage,
+        &DashboardPage::refreshCustomFlows
+    );
+
+    // v20: setiap run baru dimulai dari log kosong.
+    // Hubungkan clear lebih dulu supaya pesan START/MANUAL ATTACK menjadi
+    // entry pertama dari sesi baru.
+    connect(
+        dashboardPage,
+        &DashboardPage::startRuntimeRequested,
+        this,
+        clearRuntimeLog
+    );
+
+    connect(
+        dashboardPage,
+        &DashboardPage::attackNowRequested,
+        this,
+        clearRuntimeLog
+    );
+
+    connect(
+        dashboardPage,
+        &DashboardPage::customFlowRequested,
+        this,
+        clearRuntimeLog
+    );
+
+    connect(
+        toolsPage,
+        &ToolsPage::runCustomFlowRequested,
+        this,
+        clearRuntimeLog
+    );
+
+    // v24: runtime menerima snapshot dari widget WINDOW INI. Jangan membaca
+    // active_profile global lagi saat START, karena beberapa Melati.exe boleh
+    // berjalan bersamaan dengan profile/ADB port berbeda.
+    connect(
+        dashboardPage,
+        &DashboardPage::startRuntimeRequested,
+        this,
+        [this, runtimeEngine]()
+        {
+            if (!primaryLaunchAllowed()) return;
+            runtimeEngine->setLaunchProfileData(
+                configPage->currentData(),
+                dashboardPage->currentData(),
+                lineupPage->currentData(),
+                m_primaryLaunchProfile
+            );
+            runtimeEngine->startNavigation();
+        }
+    );
+
+    connect(
+        dashboardPage,
+        &DashboardPage::attackNowRequested,
+        this,
+        [this, runtimeEngine]()
+        {
+            if (!primaryLaunchAllowed()) return;
+            runtimeEngine->setLaunchProfileData(
+                configPage->currentData(),
+                dashboardPage->currentData(),
+                lineupPage->currentData(),
+                m_primaryLaunchProfile
+            );
+            runtimeEngine->startSingleAttack();
+        }
+    );
+
+    const auto launchCustomFlow =
+        [this, runtimeEngine](const QString &flowId)
+        {
+            if (!primaryLaunchAllowed()) return;
+            runtimeEngine->setLaunchProfileData(
+                configPage->currentData(),
+                dashboardPage->currentData(),
+                lineupPage->currentData(),
+                m_primaryLaunchProfile
+            );
+            runtimeEngine->startCustomFlow(flowId);
+        };
+
+    connect(
+        dashboardPage,
+        &DashboardPage::customFlowRequested,
+        this,
+        launchCustomFlow
+    );
+
+    connect(
+        toolsPage,
+        &ToolsPage::runCustomFlowRequested,
+        this,
+        launchCustomFlow
+    );
+
+    connect(
+        dashboardPage,
+        &DashboardPage::stopRuntimeRequested,
+        runtimeEngine,
+        &RuntimeEngine::stop
+    );
+
+    connect(
+        runtimeEngine,
+        &RuntimeEngine::runningChanged,
+        dashboardPage,
+        &DashboardPage::setRuntimeRunning
+    );
+
+    connect(runtimeEngine, &RuntimeEngine::battleStarted,
+        dashboardPage, &DashboardPage::recordBattleStarted);
+    connect(runtimeEngine, &RuntimeEngine::recoveryAction,
+        dashboardPage, &DashboardPage::recordRecoveryAction);
+    connect(runtimeEngine, &RuntimeEngine::wallsUpgraded,
+        dashboardPage, &DashboardPage::recordWallsUpgraded, Qt::QueuedConnection);
+    connect(dashboardPage, &DashboardPage::wallCounterMessage,
+        this, appendRuntimeLog);
+    connect(runtimeEngine, &RuntimeEngine::runningChanged, this, [this](bool) { refreshInstanceControls(); });
+    connect(m_secondaryRuntime, &RuntimeEngine::runningChanged, this, [this](bool) { refreshInstanceControls(); });
+    connect(m_secondaryRuntime, &RuntimeEngine::wallsUpgraded, dashboardPage,
+            &DashboardPage::recordWallsUpgraded, Qt::QueuedConnection);
+
+    connect(
+        runtimeEngine,
+        &RuntimeEngine::logMessage,
+        this,
+        appendRuntimeLog
+    );
+
+    connect(
+        runtimeEngine,
+        &RuntimeEngine::navigationFinished,
+        this,
+        [appendRuntimeLog](
+            bool success,
+            const QString &message
+        )
+        {
+            appendRuntimeLog(
+                QString(
+                    "%1 %2"
+                )
+                .arg(
+                    success
+                        ? "✅"
+                        : "🛑",
+                    message
+                )
+            );
+        }
+    );
+
+    contentLayout->addWidget(pages);
+
+    m_navigationBar = createNavigationBar();
+    m_commandBar = createCommandBar();
+
+    connect(
+        runtimeEngine,
+        &RuntimeEngine::statusChanged,
+        this,
+        [this](
+            const QString &status
+        )
+        {
+            const QString normalized =
+                status
+                    .trimmed()
+                    .toUpper();
+
+            QString displayStatus = normalized;
+            if (normalized == QStringLiteral("STOPPED")
+                || normalized == QStringLiteral("STOPPING")
+                || normalized == QStringLiteral("STARTING")
+                || normalized == QStringLiteral("RUNNING")
+                || normalized == QStringLiteral("CUSTOM FLOW")
+                || normalized == QStringLiteral("MANUAL ATTACK"))
+                displayStatus = UiLanguage::translate(normalized);
+
+            const auto statusLabels = findChildren<QLabel *>();
+            for (QLabel *runtimeStatusLabel : statusLabels)
+            {
+                if (!runtimeStatusLabel->property("runtimeStatus").toBool())
+                    continue;
+
+                runtimeStatusLabel->setText(displayStatus);
+                runtimeStatusLabel->setObjectName(
+                    normalized == QStringLiteral("STOPPED")
+                        || normalized == QStringLiteral("STOPPING")
+                        ? "StatusStopped"
+                        : "StatusReady"
+                );
+                runtimeStatusLabel->style()->unpolish(runtimeStatusLabel);
+                runtimeStatusLabel->style()->polish(runtimeStatusLabel);
+            }
+        }
+    );
+
+    auto *workspace = new QWidget;
+    auto *workspaceLayout = new QVBoxLayout(workspace);
+    workspaceLayout->setContentsMargins(0, 0, 0, 0);
+    workspaceLayout->setSpacing(0);
+    workspaceLayout->addWidget(m_commandBar);
+    workspaceLayout->addWidget(m_navigationBar);
+    workspaceLayout->addWidget(contentFrame, 1);
+    bodyLayout->addWidget(workspace, 1);
+    rootLayout->addWidget(body, 1);
+    auto *status = Studio::label(QStringLiteral("BERHENTI"),"StatusStopped");
+    status->setProperty("runtimeStatus",true);
+    statusBar()->setFixedHeight(22);
+    statusBar()->addWidget(status);
+    statusBar()->addWidget(Studio::label(QStringLiteral("AKTIF"), "TinyCaption"));
+    m_activeProfileName = new QLineEdit;
+    m_activeProfileName->setObjectName("ActiveProfileName");
+    m_activeProfileName->setProperty("uiLiteral", true);
+    m_activeProfileName->setReadOnly(true);
+    m_activeProfileName->setMinimumWidth(0);
+    m_activeProfileName->setFixedHeight(18);
+    statusBar()->addWidget(m_activeProfileName, 1);
+    m_profileSaveState = Studio::label(QString(), "ProfileSaveState");
+    m_profileSaveState->setProperty("uiLiteral", true);
+    statusBar()->addWidget(m_profileSaveState);
+    connect(profileManager, &ProfileManager::activeProfileChanged, this, [this]() {
+        updateProfileState();
+    });
+    connect(profileManager, &ProfileManager::profileSaveFinished, this,
+        [this](const QString &name, const QString &section, bool success) {
+            if (name != profileManager->activeProfile()) return;
+            if (success) {
+                if (section == "all") m_failedProfileSections.clear();
+                else m_failedProfileSections.remove(section);
+                m_profileHasSaved = true;
+            } else m_failedProfileSections.insert(section);
+            updateProfileState();
+        });
+    updateProfileState();
+#ifdef MELATI_DEVELOPER_OFFLINE
+    auto *editionLabel = Studio::label(QStringLiteral("Developer Offline | v1.0.0"), "HintText");
+    editionLabel->setProperty("uiLiteral", true);
+    statusBar()->addPermanentWidget(editionLabel);
+#else
+    statusBar()->addPermanentWidget(Studio::label(QStringLiteral("v1.0.0"),"HintText"));
+#endif
+
+    // Navigation shortcuts never dispatch runtime actions.
+    for (int i = 0; i < 6; ++i) {
+        auto *shortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+%1").arg(i+1)), this);
+        connect(shortcut, &QShortcut::activated, this, [this, i]() { setCurrentPage(i); });
+    }
+
+    connect(
+        runtimeEngine,
+        &RuntimeEngine::runningChanged,
+        this,
+        [this](bool running)
+        {
+            Q_UNUSED(running);
+            refreshInstanceControls();
+        }
+    );
+
+    UiLanguage::apply(this);
+    applySkin(UiLanguage::isModernSkin(), false);
+
+
+    // v33: restore sesudah seluruh layout/window selesai dibangun.
+    QTimer::singleShot(0, this, [this]() { restoreRememberedWindowGeometry(); refreshInstanceProfiles(); refreshInstanceControls(); });
+}
+
+QString MainWindow::windowStatePath() const
+{
+    if (!assetLibrary) return QString();
+    return assetLibrary->globalPath("window_state.json");
+}
+
+void MainWindow::loadWindowState()
+{
+    const QString path = windowStatePath();
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return;
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) return;
+    m_rememberWindowPosition = doc.object().value("remember").toBool(false);
+}
+
+void MainWindow::saveWindowState()
+{
+    const QString path = windowStatePath();
+    if (path.isEmpty()) return;
+
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QLockFile lock(path + ".lock");
+    lock.setStaleLockTime(30000);
+    if (!lock.tryLock(1000)) return;
+
+    QJsonObject root;
+    QFile existing(path);
+    if (existing.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(existing.readAll());
+        if (doc.isObject()) root = doc.object();
+    }
+
+    // v33.2: simpan rectangle eksplisit. saveGeometry()/restoreGeometry() bisa
+    // dikoreksi lagi oleh initial layout Qt sehingga width kembali ke default.
+    root["version"] = 5;
+    root["remember"] = m_rememberWindowPosition;
+    if (m_rememberWindowPosition) {
+        const QRect g = geometry();
+        root["x"] = g.x();
+        root["y"] = g.y();
+        root["width"] = g.width();
+        root["height"] = g.height();
+    }
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) return;
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    file.commit();
+}
+
+void MainWindow::restoreRememberedWindowGeometry()
+{
+    if (!m_rememberWindowPosition) return;
+    const QString path = windowStatePath();
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return;
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    if (!doc.isObject()) return;
+
+    const QJsonObject root = doc.object();
+    QRect requested;
+
+    const bool hasExplicitRect =
+        root.contains("x") &&
+        root.contains("y") &&
+        root.contains("width") &&
+        root.contains("height");
+
+    if (hasExplicitRect) {
+        requested = QRect(
+            root.value("x").toInt(),
+            root.value("y").toInt(),
+            root.value("width").toInt(),
+            root.value("height").toInt()
+        );
+    } else {
+        // Migrasi sekali dari format v33 lama. Setelah window bergerak/resize/close,
+        // file otomatis ditulis ulang sebagai x/y/width/height versi terbaru.
+        const QByteArray legacy = QByteArray::fromBase64(
+            root.value("geometry").toString().toLatin1()
+        );
+        if (legacy.isEmpty() || !restoreGeometry(legacy)) return;
+        requested = geometry();
+    }
+
+    if (requested.width() <= 0 || requested.height() <= 0) return;
+
+    // Migrate the older large layout once, preserving its center. Future saved
+    // desktop dimensions are respected without repeatedly shrinking the window.
+    const int stateVersion = root.value("version").toInt(1);
+    if (stateVersion < 5 && (requested.width() > 740 || requested.height() > 520)) {
+        const QPoint center=requested.center();
+        requested.setSize(QSize(qMin(requested.width(),740),qMin(requested.height(),520)));
+        requested.moveCenter(center);
+    }
+
+    QScreen *targetScreen = QGuiApplication::screenAt(requested.center());
+    if (!targetScreen) {
+        int bestArea = 0;
+        for (QScreen *screen : QGuiApplication::screens()) {
+            if (!screen) continue;
+            const QRect overlap = screen->availableGeometry().intersected(requested);
+            const int area = overlap.width() * overlap.height();
+            if (area > bestArea) {
+                bestArea = area;
+                targetScreen = screen;
+            }
+        }
+    }
+    if (!targetScreen) targetScreen = QGuiApplication::primaryScreen();
+    if (!targetScreen) {
+        setGeometry(requested);
+        return;
+    }
+
+    const QRect area = targetScreen->availableGeometry();
+    // At high display scaling, the logical screen can be smaller than the
+    // minimum window. Keep valid clamp bounds and anchor the window on screen.
+    const int restoredWidth = qBound(minimumWidth(), requested.width(), qMax(minimumWidth(),area.width()));
+    const int restoredHeight = qBound(minimumHeight(), requested.height(), qMax(minimumHeight(),area.height()));
+    const int maxX = area.right() - restoredWidth + 1;
+    const int maxY = area.bottom() - restoredHeight + 1;
+    const int restoredX = qBound(area.left(), requested.x(), qMax(area.left(), maxX));
+    const int restoredY = qBound(area.top(), requested.y(), qMax(area.top(), maxY));
+
+    setGeometry(restoredX, restoredY, restoredWidth, restoredHeight);
+}
+
+void MainWindow::scheduleWindowStateSave()
+{
+    if (m_rememberWindowPosition && m_windowStateSaveTimer)
+        m_windowStateSaveTimer->start();
+}
+
+void MainWindow::moveEvent(QMoveEvent *event)
+{
+    QMainWindow::moveEvent(event);
+    scheduleWindowStateSave();
+}
+
+void MainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+    scheduleWindowStateSave();
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    stopAllInstances();
+    if ((m_primaryRuntime && m_primaryRuntime->isRunning()) || (m_secondaryRuntime && m_secondaryRuntime->isRunning())) {
+        m_closing = true;
+        event->ignore();
+        return;
+    }
+    if (m_windowStateSaveTimer) m_windowStateSaveTimer->stop();
+    saveWindowState();
+    QMainWindow::closeEvent(event);
+}
+
+QWidget *MainWindow::createNavigationBar()
+{
+    auto *bar=new QFrame;
+    bar->setObjectName("DesktopNavigation");
+    bar->setFixedHeight(34);
+    auto *layout=new QHBoxLayout(bar);
+    layout->setContentsMargins(8,0,8,0);layout->setSpacing(2);
+    m_navigationGroup=new QButtonGroup(this);
+    m_navigationGroup->setExclusive(true);
+    const QStringList names={"Dashboard","Pengaturan","Lineup","Tools","Log","Instances"};
+    const Studio::Icon icons[]={Studio::Overview,Studio::Settings,Studio::Army,Studio::Library,Studio::Log,Studio::Overview};
+    for(int i=0;i<names.size();++i) {
+        auto *button=new QToolButton;
+        button->setObjectName("DesktopNavButton");
+        button->setText(names[i]);button->setToolTip(names[i]);button->setAccessibleName(names[i]);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setIcon(Studio::icon(icons[i]));button->setIconSize(QSize(15,15));
+        button->setCheckable(true);button->setChecked(i==0);
+        button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        button->setCursor(Qt::PointingHandCursor);
+        m_navigationGroup->addButton(button,i);
+        connect(button,&QToolButton::clicked,this,[this,i](){setCurrentPage(i);});
+        layout->addWidget(button,1);
+    }
+    return bar;
+}
+
+QWidget *MainWindow::createCommandBar()
+{
+    auto *topBar = new QFrame;
+    topBar->setObjectName("DesktopCommandBar");
+    topBar->setFixedHeight(36);
+    auto *layout = new QHBoxLayout(topBar);
+    layout->setContentsMargins(8,3,8,3);
+    layout->setSpacing(6);
+    m_profileControls = new QWidget;
+    auto *profileLayout = new QHBoxLayout(m_profileControls);
+    profileLayout->setContentsMargins(0,0,0,0);
+    profileLayout->setSpacing(3);
+    profileLayout->addWidget(Studio::label(QStringLiteral("PROFIL"), "ModernTopFieldCaption"));
+    profileCombo = new Studio::ComboBox;
+    profileCombo->setObjectName("ProfileCombo");
+    profileCombo->setFixedWidth(150);
+    profileCombo->setToolTip(QStringLiteral("Pilih profil, lalu Muat."));
+    profileLayout->addWidget(profileCombo);
+    auto *load = Studio::action(QStringLiteral("MUAT"),Studio::Folder);
+    auto *save = Studio::action(QStringLiteral("SIMPAN"),Studio::Save);
+    connect(load, &QPushButton::clicked, this, &MainWindow::loadSelectedProfile);
+    connect(save, &QPushButton::clicked, this, &MainWindow::saveSelectedProfile);
+    profileLayout->addWidget(load);
+    profileLayout->addWidget(save);
+    auto *more = new QToolButton;
+    more->setObjectName("ProfileMenuButton");
+    more->setIcon(Studio::icon(Studio::More));
+    more->setAccessibleName(QStringLiteral("Kelola profil"));
+    more->setToolTip(QStringLiteral("Kelola profil"));
+    more->setPopupMode(QToolButton::InstantPopup);
+    auto *menu = new QMenu(more);
+    auto *newAction = menu->addAction(Studio::icon(Studio::Plus), UiLanguage::translate(QStringLiteral("Profil baru")));
+    auto *deleteAction = menu->addAction(Studio::icon(Studio::Trash), UiLanguage::translate(QStringLiteral("Hapus profil")));
+    connect(menu, &QMenu::aboutToShow, this, [newAction, deleteAction]() {
+        newAction->setText(UiLanguage::translate(QStringLiteral("Profil baru")));
+        deleteAction->setText(UiLanguage::translate(QStringLiteral("Hapus profil")));
+    });
+    connect(newAction, &QAction::triggered, this, &MainWindow::createNewProfile);
+    connect(deleteAction, &QAction::triggered, this, &MainWindow::deleteSelectedProfile);
+    more->setMenu(menu);
+    profileLayout->addWidget(more);
+    layout->addWidget(m_profileControls);
+    m_profileSelectionHint = Studio::label(QString(), "ProfilePendingBadge");
+    m_profileSelectionHint->setProperty("uiLiteral", true);
+    layout->addWidget(m_profileSelectionHint);
+    layout->addStretch();
+    save->setObjectName("SaveActiveProfileButton");
+    save->setToolTip(QStringLiteral("Simpan profil aktif."));
+    load->setObjectName("LoadSelectedProfileButton");
+    connect(profileCombo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+        [this]() { updateProfileState(); });
+
+    m_languageCombo = new Studio::ComboBox;
+    m_languageCombo->setObjectName("LanguageCombo");
+    m_languageCombo->addItem(QStringLiteral("Indonesia"), QStringLiteral("id"));
+    m_languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    m_languageCombo->setFixedWidth(110);
+    m_languageCombo->setAccessibleName(QStringLiteral("BAHASA"));
+    m_languageCombo->setCurrentIndex(UiLanguage::isEnglish() ? 1 : 0);
+    layout->addWidget(m_languageCombo);
+    connect(m_languageCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
+        UiLanguage::setCurrent(index == 1 ? UiLanguage::Language::English : UiLanguage::Language::Indonesian);
+        UiLanguage::apply(this);
+        setCurrentPage(pages ? pages->currentIndex() : 0);
+        dashboardPage->setData(dashboardPage->currentData());
+        updateProfileState();
+    });
+    refreshProfileCombo(profileManager ? profileManager->activeProfile() : QString());
+    return topBar;
+}
+
+void MainWindow::setCurrentPage(int pageIndex)
+{
+    if (!pages || pageIndex < 0 || pageIndex >= pages->count())
+        return;
+
+    pages->setCurrentIndex(pageIndex);
+    if (pageIndex == 5) { refreshInstanceProfiles(); refreshInstanceControls(); }
+    if (m_navigationGroup && m_navigationGroup->button(pageIndex))
+        m_navigationGroup->button(pageIndex)->setChecked(true);
+
+
+}
+
+void MainWindow::applySkin(bool, bool)
+{
+    // The compact desktop shell applies to older skin preferences as well.
+    setStyleSheet(Theme::styleFor(true));
+    setCurrentPage(pages ? pages->currentIndex() : 0);
+}
+
+void MainWindow::refreshProfileCombo(const QString &selected)
+{
+    if (!profileCombo || !profileManager)
+        return;
+
+    QString target = selected.trimmed();
+    if (target.isEmpty())
+        target = profileManager->activeProfile();
+
+    const QStringList names = profileManager->profileNames();
+
+    const auto updateCombo = [&names, &target](QComboBox *combo)
+    {
+        if (!combo)
+            return;
+
+        const QSignalBlocker blocker(combo);
+        combo->clear();
+        combo->addItems(names);
+
+        int index = combo->findText(target);
+        if (index < 0)
+            index = combo->findText("Default");
+        if (index < 0 && combo->count() > 0)
+            index = 0;
+        if (index >= 0)
+            combo->setCurrentIndex(index);
+    };
+
+    updateCombo(profileCombo);
+    refreshInstanceProfiles();
+    updateProfileState();
+}
+
+void MainWindow::loadSelectedProfile()
+{
+    if (!profileCombo || !profileManager)
+        return;
+
+    if (!canReplaceProfileData()) return;
+
+    const QString name = profileCombo->currentText().trimmed();
+    if (!profileManager->setActiveProfile(name))
+    {
+        QMessageBox::warning(this, "Profile", "Profile tidak ditemukan.");
+        refreshProfileCombo();
+        return;
+    }
+
+    configPage->reloadFromProfile();
+    dashboardPage->reloadFromProfile();
+    lineupPage->reloadFromProfile();
+    m_failedProfileSections.clear();
+    m_profileHasSaved = false;
+    refreshProfileCombo(name);
+}
+
+void MainWindow::saveSelectedProfile()
+{
+    if (!profileCombo || !profileManager)
+        return;
+
+    const QString name = profileManager->activeProfile();
+    if (name.isEmpty())
+        return;
+
+    if (!profileManager->saveProfile(
+            name,
+            configPage->currentData(),
+            dashboardPage->currentData(),
+            lineupPage->currentData()
+        ))
+    {
+        QMessageBox::warning(this, "Profile", "Gagal menyimpan profile.");
+        return;
+    }
+
+    updateProfileState();
+}
+
+void MainWindow::createNewProfile()
+{
+    if (!profileManager)
+        return;
+
+    bool ok = false;
+    const QString name = QInputDialog::getText(
+        this,
+        "Profile Baru",
+        "Nama profile baru:",
+        QLineEdit::Normal,
+        QString(),
+        &ok
+    ).trimmed();
+
+    if (!ok || name.isEmpty())
+        return;
+
+    if (profileManager->profileNames().contains(name, Qt::CaseInsensitive))
+    {
+        QMessageBox::warning(this, "Profile", "Nama profile sudah ada.");
+        return;
+    }
+
+    if (!profileManager->saveProfile(
+            name,
+            configPage->currentData(),
+            dashboardPage->currentData(),
+            lineupPage->currentData()
+        ))
+    {
+        QMessageBox::warning(this, "Profile", "Gagal membuat profile baru.");
+        return;
+    }
+
+    refreshProfileCombo(name);
+}
+
+void MainWindow::deleteSelectedProfile()
+{
+    if (!profileCombo || !profileManager)
+        return;
+
+    const QString name = profileCombo->currentText().trimmed();
+
+    if (name.compare("Default", Qt::CaseInsensitive) == 0)
+    {
+        QMessageBox::information(this, "Profile", "Profile Default tidak bisa dihapus.");
+        return;
+    }
+
+    const auto answer = QMessageBox::question(
+        this,
+        "Hapus Profile",
+        QString("Hapus profile '%1'?").arg(name),
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No
+    );
+
+    if (answer != QMessageBox::Yes)
+        return;
+
+    const QString workingProfile = profileManager->activeProfile();
+    if (!profileManager->deleteProfile(name))
+    {
+        QMessageBox::warning(this, "Profile", "Gagal menghapus profile.");
+        return;
+    }
+
+    if (name == workingProfile) {
+        configPage->reloadFromProfile();
+        dashboardPage->reloadFromProfile();
+        lineupPage->reloadFromProfile();
+        m_failedProfileSections.clear();
+        m_profileHasSaved = false;
+    }
+    refreshProfileCombo(profileManager->activeProfile());
+}
+
+void MainWindow::updateProfileState()
+{
+    if (!profileManager || !profileCombo) return;
+    const QString active = profileManager->activeProfile();
+    if (dashboardPage && configPage)
+        dashboardPage->setProfileContext(active, configPage->currentData());
+    const bool pending = profileCombo->currentText() != active;
+    profileCombo->setProperty("pending", pending);
+    profileCombo->setToolTip(UiLanguage::translate(QStringLiteral("Profil aktif: %1. Pilih profil lain lalu Muat.")).arg(active));
+    profileCombo->style()->unpolish(profileCombo);
+    profileCombo->style()->polish(profileCombo);
+    if (m_profileSelectionHint) {
+        m_profileSelectionHint->setText(UiLanguage::translate(QStringLiteral("Belum dimuat")));
+        m_profileSelectionHint->setVisible(pending);
+    }
+    if (m_activeProfileName) {
+        if (m_activeProfileName->text() != active) {
+            m_activeProfileName->setText(active);
+            m_activeProfileName->setCursorPosition(0);
+        }
+        m_activeProfileName->setToolTip(active);
+    }
+    if (m_profileSaveState) {
+        const bool failed = !m_failedProfileSections.isEmpty();
+        m_profileSaveState->setText(UiLanguage::translate(failed ? QStringLiteral("Gagal simpan")
+            : m_profileHasSaved ? QStringLiteral("Tersimpan") : QStringLiteral("Dimuat")));
+        m_profileSaveState->setProperty("failed", failed);
+        m_profileSaveState->setToolTip(UiLanguage::translate(failed
+            ? QStringLiteral("Perubahan belum tersimpan. Tekan Simpan untuk mencoba lagi.")
+            : QStringLiteral("Perubahan disimpan otomatis ke profil aktif.")));
+        m_profileSaveState->style()->unpolish(m_profileSaveState);
+        m_profileSaveState->style()->polish(m_profileSaveState);
+    }
+}
+
+bool MainWindow::canReplaceProfileData()
+{
+    if (m_failedProfileSections.isEmpty()) return true;
+    const auto answer = QMessageBox::warning(this,
+        UiLanguage::translate(QStringLiteral("Perubahan belum tersimpan")),
+        UiLanguage::translate(QStringLiteral("Simpan perubahan profil aktif sebelum memuat profil?")),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (answer == QMessageBox::Cancel) return false;
+    if (answer == QMessageBox::Discard) return true;
+    return profileManager->saveProfile(profileManager->activeProfile(),
+        configPage->currentData(), dashboardPage->currentData(), lineupPage->currentData());
+}
+
+QWidget *MainWindow::createInstancesPage()
+{
+    auto *page = new QWidget;
+    auto *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(8,8,8,8); layout->setSpacing(5);
+    layout->addWidget(Studio::label("DUAL INSTANCE MANAGER", "PageTitle"));
+    layout->addWidget(Studio::label("Instance 1 mengikuti Dashboard. Instance 2 memakai profil tersimpan yang berbeda. Tools tetap global.", "HintText"));
+    auto *cards = new QHBoxLayout;
+    auto makeCard = [&](const QString &title, QLabel *&summary, QPushButton *&start, QPushButton *&stop, bool secondary) {
+        auto *frame = new QFrame; frame->setObjectName("Card");
+        auto *column = new QVBoxLayout(frame); column->setContentsMargins(8,6,8,6); column->setSpacing(4);
+        column->addWidget(Studio::label(title, "PageTitle"));
+        if (secondary) {
+            m_secondaryProfile = new QComboBox;
+            m_secondaryProfile->setProperty("uiLiteral",true);
+            column->addWidget(m_secondaryProfile);
+        }
+        summary = new QLabel; summary->setWordWrap(true); summary->setProperty("uiLiteral", true); column->addWidget(summary);
+        auto *counts = new QLabel; counts->setProperty("uiLiteral",true); counts->setWordWrap(true);
+        if (secondary) m_secondaryCounts = counts; else m_primaryCounts = counts;
+        column->addWidget(counts);
+        if (!secondary) column->addWidget(Studio::label("Log lengkap: menu Log", "HintText"));
+        auto *actions = new QHBoxLayout;
+        start = new QPushButton("START"); start->setObjectName("PrimaryButton");
+        stop = new QPushButton("STOP"); stop->setObjectName("DangerButton");
+        actions->addWidget(start); actions->addWidget(stop); column->addLayout(actions);
+        cards->addWidget(frame,1);
+    };
+    makeCard("INSTANCE 01",m_primarySummary,m_startPrimary,m_stopPrimary,false);
+    makeCard("INSTANCE 02",m_secondarySummary,m_startSecondary,m_stopSecondary,true);
+    layout->addLayout(cards);
+    m_systemPerformance = Studio::label("CPU -- | RAM --", "HintText");
+    m_systemPerformance->setProperty("uiLiteral",true); layout->addWidget(m_systemPerformance);
+    auto *actions = new QHBoxLayout;
+    m_startAll = new QPushButton("START ALL"); m_startAll->setObjectName("PrimaryButton");
+    m_stopAll = new QPushButton("STOP ALL"); m_stopAll->setObjectName("DangerButton");
+    actions->addWidget(m_startAll); actions->addWidget(m_stopAll); layout->addLayout(actions);
+    layout->addWidget(Studio::label("INSTANCE 02 LOG", "TinyCaption"));
+    m_secondaryLog = new QPlainTextEdit; m_secondaryLog->setReadOnly(true); m_secondaryLog->setMaximumBlockCount(1500);
+    layout->addWidget(m_secondaryLog,1);
+    m_dualStartTimer = new QTimer(this); m_dualStartTimer->setSingleShot(true);
+    connect(m_dualStartTimer,&QTimer::timeout,this,[this](){ if (!m_closing && m_primaryRuntime->isRunning() && m_primaryStatus != "STOPPING") startSecondary(); refreshInstanceControls(); });
+    connect(m_startPrimary,&QPushButton::clicked,this,[this](){ emit dashboardPage->startRuntimeRequested(); });
+    connect(m_stopPrimary,&QPushButton::clicked,m_primaryRuntime,&RuntimeEngine::stop);
+    connect(m_startSecondary,&QPushButton::clicked,this,&MainWindow::startSecondary);
+    connect(m_stopSecondary,&QPushButton::clicked,m_secondaryRuntime,&RuntimeEngine::stop);
+    connect(m_startAll,&QPushButton::clicked,this,&MainWindow::startAllInstances);
+    connect(m_stopAll,&QPushButton::clicked,this,&MainWindow::stopAllInstances);
+    connect(m_secondaryProfile,&QComboBox::currentTextChanged,this,[this](const QString &name){
+        QSettings().setValue("dual/secondaryProfile",name); refreshInstanceControls();
+    });
+    connect(m_primaryRuntime,&RuntimeEngine::statusChanged,this,[this](const QString &status){m_primaryStatus=status;refreshInstanceControls();});
+    connect(m_primaryRuntime,&RuntimeEngine::runningChanged,this,[this](bool running){
+        if(running){m_primaryAttacks=m_primaryWalls=m_primaryRecoveries=0;m_primaryElapsed=0;m_primaryClock.start();}
+        else if(m_primaryClock.isValid()){m_primaryElapsed=m_primaryClock.elapsed();m_primaryClock.invalidate();}
+        refreshInstanceControls();
+    });
+    connect(m_secondaryRuntime,&RuntimeEngine::runningChanged,this,[this](bool running){
+        if(running){m_secondaryElapsed=0;m_secondaryClock.start();}
+        else if(m_secondaryClock.isValid()){m_secondaryElapsed=m_secondaryClock.elapsed();m_secondaryClock.invalidate();}
+        refreshInstanceControls();
+    });
+    connect(m_primaryRuntime,&RuntimeEngine::battleStarted,this,[this](){++m_primaryAttacks;refreshInstanceControls();});
+    connect(m_primaryRuntime,&RuntimeEngine::recoveryAction,this,[this](){++m_primaryRecoveries;refreshInstanceControls();});
+    connect(m_primaryRuntime,&RuntimeEngine::wallsUpgraded,this,[this](const QString &,int count){if(count>0)m_primaryWalls+=count;refreshInstanceControls();});
+    connect(m_secondaryRuntime,&RuntimeEngine::statusChanged,this,[this](const QString &status){m_secondaryStatus=status;refreshInstanceControls();});
+    connect(m_secondaryRuntime,&RuntimeEngine::logMessage,this,[this](const QString &message){
+        m_secondaryLog->appendPlainText(QDateTime::currentDateTime().toString("[HH:mm:ss] ")+message);
+    });
+    connect(m_secondaryRuntime,&RuntimeEngine::navigationFinished,this,[this](bool ok,const QString &message){
+        m_secondaryLog->appendPlainText((ok?QString("[DONE] "):QString("[STOP] "))+message);
+    });
+    connect(m_secondaryRuntime,&RuntimeEngine::battleStarted,this,[this](){++m_secondaryAttacks;refreshInstanceControls();});
+    connect(m_secondaryRuntime,&RuntimeEngine::recoveryAction,this,[this](){++m_secondaryRecoveries;refreshInstanceControls();});
+    connect(m_secondaryRuntime,&RuntimeEngine::wallsUpgraded,this,[this](const QString &,int count){if(count>0)m_secondaryWalls+=count;refreshInstanceControls();});
+    // Refresh current ports when Settings is edited without reloading a profile.
+    auto *refresh = new QTimer(page); refresh->setInterval(750);
+    connect(refresh,&QTimer::timeout,this,[this](){if(pages->currentIndex()==5){refreshInstanceControls();refreshSystemPerformance();}}); refresh->start();
+    return page;
+}
+
+void MainWindow::refreshInstanceProfiles()
+{
+    if(!m_secondaryProfile || !profileManager || (m_secondaryRuntime && m_secondaryRuntime->isRunning()) || (m_dualStartTimer && m_dualStartTimer->isActive())) return;
+    const QStringList names=profileManager->profileNames();
+    QString selected=m_secondaryProfile->currentText();
+    if(selected.isEmpty())selected=QSettings().value("dual/secondaryProfile").toString();
+    const QSignalBlocker blocker(m_secondaryProfile);
+    m_secondaryProfile->clear(); m_secondaryProfile->addItems(names);
+    if(names.contains(selected))m_secondaryProfile->setCurrentText(selected);
+    else for(const auto &name:names)if(name!=profileManager->activeProfile()){m_secondaryProfile->setCurrentText(name);break;}
+}
+
+void MainWindow::refreshInstanceControls()
+{
+    if(!m_secondaryProfile || !m_primaryRuntime || !m_secondaryRuntime || !configPage) return;
+    const bool a=m_primaryRuntime->isRunning(),b=m_secondaryRuntime->isRunning();
+    const bool pending=m_dualStartTimer && m_dualStartTimer->isActive();
+    const bool busy=a||b||pending;
+    const QString primary=a?m_primaryLaunchProfile:profileManager->activeProfile();
+    const QString secondary=b?m_secondaryLaunchProfile:m_secondaryProfile->currentText();
+    const int portA=a?m_primaryPort:configPage->currentData().port;
+    const int portB=b?m_secondaryPort:profileManager->loadConfig(secondary).port;
+    m_primarySummary->setText(QString("%1 | ADB %2\n%3").arg(primary).arg(portA).arg(a?m_primaryStatus:"STOPPED"));
+    m_secondarySummary->setText(QString("%1 | ADB %2\n%3").arg(secondary).arg(portB).arg(b?m_secondaryStatus:(pending?"QUEUED":"STOPPED")));
+    auto duration=[](qint64 ms){const qint64 seconds=ms/1000;return QString("%1:%2:%3").arg(seconds/3600,2,10,QLatin1Char('0')).arg((seconds/60)%60,2,10,QLatin1Char('0')).arg(seconds%60,2,10,QLatin1Char('0'));};
+    m_primaryCounts->setText(QString("Attacks %1 | Walls %2 | Recovery %3\nSession %4").arg(m_primaryAttacks).arg(m_primaryWalls).arg(m_primaryRecoveries).arg(duration(m_primaryClock.isValid()?m_primaryClock.elapsed():m_primaryElapsed)));
+    m_secondaryCounts->setText(QString("Attacks %1 | Walls %2 | Recovery %3\nSession %4").arg(m_secondaryAttacks).arg(m_secondaryWalls).arg(m_secondaryRecoveries).arg(duration(m_secondaryClock.isValid()?m_secondaryClock.elapsed():m_secondaryElapsed)));
+    m_startPrimary->setEnabled(!a&&!pending&&!m_closing); m_stopPrimary->setEnabled(a);
+    m_startSecondary->setEnabled(!b&&!pending&&!m_closing&&!secondary.isEmpty()); m_stopSecondary->setEnabled(b);
+    m_startAll->setEnabled(!busy&&!m_closing); m_stopAll->setEnabled(busy);
+    m_secondaryProfile->setEnabled(!b&&!pending&&!m_closing);
+    if(m_profileControls)m_profileControls->setEnabled(!busy);
+    if(m_languageCombo)m_languageCombo->setEnabled(!busy);
+    configPage->setEnabled(!busy); lineupPage->setEnabled(!busy);
+    if(m_toolsLocked!=busy){m_toolsLocked=busy;toolsPage->setRuntimeRunning(busy);toolsPage->setEnabled(!busy);}
+    if(m_closing&&!busy)QTimer::singleShot(0,this,[this](){close();});
+}
+
+bool MainWindow::primaryLaunchAllowed()
+{
+    if(m_closing || m_primaryRuntime->isRunning()) return false;
+    const auto cfg=configPage->currentData();
+    const QString name=profileManager->activeProfile();
+    if(m_secondaryRuntime->isRunning() && (cfg.port==m_secondaryPort || name==m_secondaryLaunchProfile)) {
+        QMessageBox::warning(this,"Instances","Instance 1 dan 2 harus menggunakan profil dan port ADB berbeda."); return false;
+    }
+    m_primaryLaunchProfile=name; m_primaryPort=cfg.port; return true;
+}
+
+bool MainWindow::secondaryLaunchAllowed(bool notify)
+{
+    if(m_closing || m_secondaryRuntime->isRunning())return false;
+    const QString name=m_secondaryProfile->currentText();
+    const QString primary=m_primaryRuntime->isRunning()?m_primaryLaunchProfile:profileManager->activeProfile();
+    const int port=m_primaryRuntime->isRunning()?m_primaryPort:configPage->currentData().port;
+    const bool valid=profileManager->profileNames().contains(name) && !name.isEmpty() && name!=primary && profileManager->loadConfig(name).port!=port;
+    if(!valid && notify)QMessageBox::warning(this,"Instances","Pilih profil tersimpan lain dengan port ADB berbeda dari Instance 1. Atur port melalui Settings profil tersebut sebelum START.");
+    return valid;
+}
+
+void MainWindow::startSecondary()
+{
+    if(!secondaryLaunchAllowed())return;
+    m_secondaryLaunchProfile=m_secondaryProfile->currentText();
+    const auto config=profileManager->loadConfig(m_secondaryLaunchProfile);
+    m_secondaryPort=config.port;
+    m_secondaryAttacks=m_secondaryWalls=m_secondaryRecoveries=0; m_secondaryLog->clear();
+    m_secondaryRuntime->setLaunchProfileData(config,profileManager->loadDashboard(m_secondaryLaunchProfile),profileManager->loadLineup(m_secondaryLaunchProfile),m_secondaryLaunchProfile);
+    m_secondaryRuntime->startNavigation(); refreshInstanceControls();
+}
+
+void MainWindow::startAllInstances()
+{
+    if(m_primaryRuntime->isRunning()||m_secondaryRuntime->isRunning()||m_dualStartTimer->isActive()||!secondaryLaunchAllowed())return;
+    emit dashboardPage->startRuntimeRequested();
+    if(m_primaryRuntime->isRunning())m_dualStartTimer->start(1500);
+    refreshInstanceControls();
+}
+
+void MainWindow::stopAllInstances()
+{
+    if(m_dualStartTimer)m_dualStartTimer->stop();
+    if(m_primaryRuntime)m_primaryRuntime->stop();
+    if(m_secondaryRuntime)m_secondaryRuntime->stop();
+    if(!m_closing)refreshInstanceControls();
+}
+
+void MainWindow::refreshSystemPerformance()
+{
+    if(!m_systemPerformance) return;
+#ifdef Q_OS_WIN
+    FILETIME idle{},kernel{},user{};
+    MEMORYSTATUSEX memory{}; memory.dwLength=sizeof(memory);
+    QString cpu="--", ram="--";
+    if(GetSystemTimes(&idle,&kernel,&user)){
+        auto ticks=[](const FILETIME &v)->quint64{return (quint64(v.dwHighDateTime)<<32)|quint64(v.dwLowDateTime);};
+        const quint64 nowIdle=ticks(idle),nowTotal=ticks(kernel)+ticks(user);
+        if(m_lastSystemTotal && nowTotal>m_lastSystemTotal && nowIdle>=m_lastSystemIdle){
+            const double total=double(nowTotal-m_lastSystemTotal), inactive=double(nowIdle-m_lastSystemIdle);
+            cpu=QString::number(qBound(0.0,100.0*(total-inactive)/total,100.0),'f',0)+"%";
+        }
+        m_lastSystemIdle=nowIdle;m_lastSystemTotal=nowTotal;
+    }
+    if(GlobalMemoryStatusEx(&memory)) ram=QString::number(static_cast<int>(memory.dwMemoryLoad))+"%";
+    m_systemPerformance->setText(QString("PC CPU %1 | RAM %2 | Maksimum 2 runtime aktif").arg(cpu,ram));
+#else
+    m_systemPerformance->setText("CPU / RAM monitor tersedia pada Windows.");
+#endif
+}

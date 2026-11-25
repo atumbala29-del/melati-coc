@@ -1,0 +1,25 @@
+MELATI v1.0.0 - COMPACT DESKTOP
+Revisi UI: 2026-09-10
+
+Antarmuka Studio sebelumnya diganti dengan susunan utilitas desktop.
+- Toolbar profil/bahasa 36 px dan navigasi tab 34 px.
+- Status runtime dan versi berada di status bar 22 px.
+- Ukuran awal 740x520, minimum 720x520.
+- Dashboard: kontrol ringkas, tiga baris pilihan mode, toggle 2x2, lisensi.
+- Pengaturan: koneksi emulator, threshold loot/wall, dan battle dalam satu halaman.
+- Lineup: satu baris untuk tiap item, dengan kolom skill/delay yang sejajar.
+- Aset: QTreeWidget per kategori, filter/pencarian, serta inspector gambar/detail.
+- Aksi aset terhubung ke metode capture/variant/test/delete sebelumnya.
+- Sepuluh bagian Tools diakses melalui pemilih bagian.
+- Form flow tetap dapat dibuka/dilipat dan daftar memakai sisa tinggi halaman.
+- Dialog aktivasi mengikuti kepadatan desktop.
+- Palette charcoal, aksen biru, teal untuk toggle, merah untuk stop/hapus.
+- Tidak menambahkan webview, browser engine, atau animasi.
+- State window memakai versi 5; ukuran lama yang besar dimigrasikan sekali ke maksimal 740x520.
+
+Baseline fungsional
+Seluruh file src/core dan LicenseManager tetap identik byte-per-byte dengan
+baseline. OCR, battle, flow, recovery, penyimpanan profil, license API,
+verifikasi, DPAPI, dan countdown tidak diubah pada revisi UI ini.
+Production license enforcement dan hardening tetap ON.
+Public version tetap 1.0.0.

@@ -1,0 +1,27 @@
+MELATI DEV OFFLINE - ADD WALL RED SMART PAYMENT
+Date: 10 November 2026
+
+Test input: 394x129 image supplied by user. Red Add Wall button cropped to
+115x115; the white-label variant is a red-to-white recolor of the same crop.
+
+Static / independent OpenCV regression (executed, using Python OpenCV):
+- RED label: 980 text red pixels / 5 glyph groups, white glyphs 0 -> RED.
+- WHITE label: 998 text white pixels / 5 glyph groups, red glyphs 0 -> ACTIVE.
+- White-label FULL template vs live RED button: score 0.8330.
+- Same template TOP 60% vs live RED button: score 0.999998, same position.
+- New runtime chooses top-button match at configured confidence .96
+  rather than relying on the outdated white text.
+
+Source tests added (not executed here, require Qt6/OpenCV/Tesseract):
+- original cropped RED Add label classification;
+- white-label ACTIVE classification;
+- unrecognizable caption must fail closed;
+- white-template Add asset finds live RED button via unchanged upper icon;
+- selected Gold or Elixir is chosen when other price is RED;
+- existing resource choice, Wall Counter and Add/Remove logic retained.
+
+Build: CMake configure was attempted; environment does not provide Qt6Config.cmake.
+Therefore cannot claim native C++ compilation or real MEmu gameplay verified.
+Windows build and test required using BUILD_DEVELOPER_OFFLINE.bat.
+
+User profile folder 'data' is intentionally excluded from the ZIP.

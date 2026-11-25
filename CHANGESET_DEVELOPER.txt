@@ -1,0 +1,96 @@
+DASHBOARD 2.0 (2026-11-11)
+- Redesigned Dashboard UI and conditional controls; runtime and profile JSON schema unchanged.
+- See README_DASHBOARD_2_20261111.txt.
+
+WORKER OCR COUNTER FIX - 2 November 2026 (R2)
+- Source-size connected components remove small icon/shadow fragments.
+- Border polarity and normalized glyph height stabilize outlined game digits.
+- Both grayscale and binary passes use single-line OCR, retaining confidence
+  >= 60 and agreement. No extra screen capture or persistent OCR cache.
+- Clear bilingual confidence error distinguishes the score from worker count.
+- Actual reported 5/5 fixture plus scaled/padded and zero-counter regressions.
+- Full source and Windows BAT retained; see README_WORKER_OCR_FIX.txt.
+
+OTOMASI / MULTI-TARGET UPGRADE - 2 November 2026
+See README_AUTOMATION.txt and VERIFICATION_AUTOMATION.txt.
+- Profile-scoped dashboard toggles and automation policy/target data.
+- Separate builder and research anchors with normalized relative OCR regions.
+- Fail-closed worker count gate; one screenshot, two preprocessing modes.
+- Mandatory worker/select/confirm/verify steps; single confirmation command.
+- Multiple named target assets, editable flows and priority ordering.
+- Bounded session restarts; unified configured recovery in the stuck-loot path.
+- Configurable zoom, navigation/rest delays, Rank Forward and legacy hero timer.
+- Wall checkpoint migration, bounded cycles, resource priority and Add/Remove limits.
+- Event flow editable beyond the old five role slots; compact bilingual UI.
+- Tests, native fixture previews and full Windows BAT source bundle included.
+
+SCROLL STEP / WALL FLOW - 25 October 2026
+See README_SCROLL_WALL.txt and VERIFICATION_SCROLL_WALL.txt.
+
+PROFIL, EDIT ASET, RINGKASAN SESI, COMPACT GARDEN - 29 September 2026
+src/MainWindow.{h,cpp}: profil aktif dan status simpan di footer; pilihan profil
+  belum dimuat ditandai; Save menargetkan profil aktif. Perubahan yang gagal
+  tersimpan dipertahankan saat pergantian bahasa dan diminta diselesaikan saat
+  memuat profil. Menghapus profil nonaktif tidak mengganti profil yang dipakai.
+src/core/ProfileManager.{h,cpp}: sinyal profil aktif dan hasil simpan per bagian.
+  Format data dan penyimpanan atomik/lock yang ada tetap dipakai.
+src/core/AssetLibrary.{h,cpp}: updateAsset untuk metadata; setPrimaryImage untuk
+  menukar gambar utama tanpa membuang gambar lama. Metadata tak dikenal dijaga.
+src/pages/ToolsPage.{h,cpp}: dialog editor ringkas, validasi inline, tombol gambar
+  utama; editor dikunci saat runtime berjalan. Seleksi aset dipertahankan.
+src/pages/DashboardPage.{h,cpp}: ringkasan sesi event-driven, durasi monotonic,
+  hitungan siklus battle/aksi recovery. Hasil sesi terakhir bertahan hingga start
+  berikutnya. Pilihan mode spell tidak di-reset bila autosave gagal.
+src/core/RuntimeEngine.{h,cpp}, src/core/BattleEngine.{h,cpp}: callback/sinyal
+  untuk penghitung sesi; tidak mengubah urutan klik, flow, atau keputusan bot.
+src/Theme.h, src/widgets/Studio.h, src/widgets/ToggleSwitch.cpp: ivory, mint,
+  teal, amber; kontras start/toggle/stop berbeda. Metrik compact dipertahankan.
+src/UiLanguage.cpp: label, tooltip, validasi, dan status baru Indonesia/English.
+BUILD_SHARE_ONLY.bat, tools/Build-DeveloperOffline.ps1: metadata revisi/fitur.
+APPLY_AND_BUILD.bat: token guard warna toggle mengikuti palet baru.
+README/verification: petunjuk, cakupan pengujian, batas native/Windows.
+preview/garden: capture aktual Qt dengan fixture pada skala 100% dan 150%.
+
+GALERI GAMBAR ASET - 27 September 2026
+src/core/AssetLibrary.{h,cpp}: deleteImage removes a single image reference;
+  primary promotion retains the asset ID; final image is protected. Metadata
+  commits through QSaveFile before removing the image. References shared by
+  other assets and files outside data/global are not physically removed.
+  New variants use UUID filenames to prevent reuse after intermediate deletion.
+src/pages/ToolsPage.{h,cpp}: compact thumbnail gallery below Delete, selected
+  preview, per-image confirmation, primary/variant labels and final-image guard.
+  Existing whole-asset deletion remains available with an explicit prompt.
+src/Theme.h: compact gallery styles using the existing navy/teal palette.
+src/UiLanguage.cpp: Indonesia/English labels, confirmations and error messages.
+Build metadata: ASSET_IMAGES=GALLERY_PER_IMAGE_DELETE in both Windows builders.
+README/verification: updated operation, actual checks and Windows test limits.
+preview/asset_images: actual Qt captures with synthetic test thumbnails.
+
+PALET NAVY / TEAL - 27 September 2026
+- Background navy; panel biru gelap dengan pemisahan warna yang lebih jelas.
+- Start/aksi utama biru, pilihan aktif cyan, toggle/status aktif teal.
+- Stop/Delete merah; indikator hero amber dan spell violet pada lineup.
+- Palet diterapkan ke Dashboard, Settings, Lineup, Tools, Log dan dialog.
+- Ukuran window, font, susunan kontrol, dan fungsi Developer Offline sama.
+- Build tetap menggunakan BUILD_DEVELOPER_OFFLINE.bat.
+- Preview terbaru: preview/navy_teal. Gambar aset huruf adalah fixture demo,
+  bukan template yang dipakai bot. Folder data pengguna tidak disertakan.
+
+Melati v1.0.0 Developer Offline
+
+CMakeLists.txt: explicit offline edition, conflict guard, output MelatiDeveloper.
+src/main.cpp: developer application identity.
+src/MainWindow.cpp: developer title and permanent edition label.
+src/pages/DashboardPage.cpp: local edition panel replaces licensing UI only in
+  developer build. Existing bot controls and profile signals retained.
+src/UiLanguage.cpp: short EN/ID strings for local edition panel.
+src/core/RuntimeEngine.cpp: developer startup banner only; behavior unchanged.
+BUILD_DEVELOPER_OFFLINE.bat + tools/Build-DeveloperOffline.ps1: complete local
+  Windows build/deploy entrypoint with staging, preserved data and backups.
+BUILD_SHARE_ONLY.bat: explicit Developer OFF plus public cache verification.
+README.txt, README_V1.0.0.txt, README_DEVELOPER.txt: developer instructions.
+README_PUBLIC_V1.0.0.txt: previous public-build instructions retained.
+VERIFICATION_DEVELOPER.txt: exact checks and untested Windows limitations.
+preview/12_developer_offline.png: actual rendered developer dashboard.
+
+Public version stays 1.0.0. No server files or user data are bundled/modified.

@@ -1,0 +1,9 @@
+Verification (10 November 2026)
+- Static source assertions: PASS
+- Gold UNKNOWN + Elixir ACTIVE permits known ACTIVE payment: PASS (policy simulation)
+- Both UNKNOWN fail closed: PASS (policy simulation)
+- Overlap or missing button fails closed: PASS (policy simulation)
+- RED fallback respects custom threshold: PASS (threshold simulation)
+- Merged red character Qt test: ADDED to tests/automation_tests.cpp
+- Windows Qt6 compilation: NOT RUN (Qt6 not available)
+- MEmu integration: NOT RUN (requires user's Windows emulator)

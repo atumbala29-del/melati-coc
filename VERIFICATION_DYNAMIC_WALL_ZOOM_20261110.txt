@@ -1,0 +1,6 @@
+Source static assertions: PASS
+New modules: ZoomStep.h/.cpp, compiled into Melati and automation tests via CMake target sources.
+Regression cases: added to tests/automation_tests.cpp; NOT EXECUTED on this Linux environment (Qt6 missing).
+MEmu pinch integration test: NOT EXECUTED (requires Windows MEmu).
+Windows EXE build: NOT EXECUTED (requires MSVC/Qt6/OpenCV and MEmu).
+ZIP integrity and source SHA256: validate after packaging.
