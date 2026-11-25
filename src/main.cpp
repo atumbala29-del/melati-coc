@@ -2,9 +2,13 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <opencv2/core.hpp>
 
 int main(int argc, char *argv[])
 {
+    // Two independent runtime workers should not each create an OpenCV thread pool.
+    // Set this once before any workers start; do not change it during processing.
+    cv::setNumThreads(1);
     QApplication application(argc, argv);
     application.setStyle(QStringLiteral("Fusion"));
 

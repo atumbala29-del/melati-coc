@@ -15,7 +15,6 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QImage>
 #include <QElapsedTimer>
 
@@ -617,11 +616,17 @@ cv::Mat OcrEngine::processResourceOcr(const cv::Mat &crop) const
 }
 
 OcrEngine::OcrReading OcrEngine::runTesseract(
-    const QString &imagePath, const QString &tesseract, int psm, int &calls) const
+    const cv::Mat &image, const QString &tesseract, int psm, int &calls) const
 {
     OcrReading result;
     if (m_stopCheck && m_stopCheck()) { result.error = "OCR dihentikan."; return result; }
-    if (!QFileInfo::exists(imagePath)) { result.error = "File OCR tidak ditemukan."; return result; }
+    if (image.empty()) { result.error = "Input OCR kosong."; return result; }
+    std::vector<uchar> encoded;
+    if (!cv::imencode(".png", image, encoded, {cv::IMWRITE_PNG_COMPRESSION, 1})) {
+        result.error = "Input OCR gagal diencode."; return result;
+    }
+    const QByteArray input(reinterpret_cast<const char *>(encoded.data()),
+                           static_cast<qsizetype>(encoded.size()));
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     // Do not let two Tesseract processes saturate the host via OpenMP.
     environment.insert("OMP_THREAD_LIMIT", "1");
@@ -631,12 +636,19 @@ OcrEngine::OcrReading OcrEngine::runTesseract(
     process.setProcessEnvironment(environment);
     ++calls;
     // TSV supplies the recognized text AND its word-level confidence in one pass.
-    process.start(tesseract, QStringList{imagePath, "stdout", "--psm", QString::number(psm),
+    process.start(tesseract, QStringList{"stdin", "stdout", "--psm", QString::number(psm),
         "--oem", "3", "-c", "tessedit_char_whitelist=0123456789", "-c", "tessedit_create_tsv=1"});
     if (!process.waitForStarted(10000)) {
         result.error = "Tesseract gagal start: " + process.errorString();
         return result;
     }
+    // Feed exactly the same PNG bytes via a pipe; no runtime temporary files.
+    if (process.write(input) != input.size()) {
+        process.kill(); process.waitForFinished(1000);
+        result.error = "Gagal mengirim input OCR ke Tesseract.";
+        return result;
+    }
+    process.closeWriteChannel();
     QElapsedTimer timer; timer.start();
     while (process.state() != QProcess::NotRunning && !process.waitForFinished(200)) {
         if ((m_stopCheck && m_stopCheck()) || timer.elapsed() >= 12000) {
@@ -692,9 +704,6 @@ HomeOcrDebugResult OcrEngine::readSinglePair(bool enemy, bool debug) const
         result.error = geometryError.isEmpty() ? "Area OCR invalid atau tumpang tindih." : geometryError;
         return result;
     }
-    QTemporaryDir temp(QDir::temp().filePath("MelatiOCR-XXXXXX"));
-    if (!temp.isValid()) { result.error = "Folder temporary OCR gagal dibuat."; return result; }
-    const QString goldPath = temp.filePath("gold.png"), elixirPath = temp.filePath("elixir.png");
     QElapsedTimer elapsed; elapsed.start();
     int calls = 0;
     result.tesseractPath = resolveTesseractPath();
@@ -746,13 +755,12 @@ HomeOcrDebugResult OcrEngine::readSinglePair(bool enemy, bool debug) const
             writeOcrPng(debugPath(prefix + "gold_processed.png"), gold);
             writeOcrPng(debugPath(prefix + "elixir_processed.png"), elixir);
         }
-        if (!writeOcrPng(goldPath, gold) || !writeOcrPng(elixirPath, elixir))
-            return fail("Input OCR kosong atau gagal disimpan.");
+        if (gold.empty() || elixir.empty()) return fail("Input OCR kosong.");
         goldPsm = choosePsm(gold);
         elixirPsm = choosePsm(elixir);
-        goldRead = runTesseract(goldPath, result.tesseractPath, goldPsm, calls);
+        goldRead = runTesseract(gold, result.tesseractPath, goldPsm, calls);
         if (m_stopCheck && m_stopCheck()) return fail("OCR dihentikan.");
-        elixirRead = runTesseract(elixirPath, result.tesseractPath, elixirPsm, calls);
+        elixirRead = runTesseract(elixir, result.tesseractPath, elixirPsm, calls);
         if (m_stopCheck && m_stopCheck()) return fail("OCR dihentikan.");
         result.goldRaw = goldRead.digits; result.elixirRaw = elixirRead.digits;
         const qint64 g = parsedDigits(goldRead.digits), e = parsedDigits(elixirRead.digits);

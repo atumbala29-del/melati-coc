@@ -97,7 +97,7 @@ private:
         QString error;
     };
 
-    OcrReading runTesseract(const QString &imagePath, const QString &tesseract, int psm, int &calls) const;
+    OcrReading runTesseract(const cv::Mat &image, const QString &tesseract, int psm, int &calls) const;
     HomeOcrDebugResult readSinglePair(bool enemy, bool debug) const;
 
     qint64 parsedDigits(

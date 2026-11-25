@@ -6,6 +6,9 @@
 #include <QDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QDateTime>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -1111,31 +1114,81 @@ cv::Mat qImageToBgr(
     return view.clone();
 }
 
-cv::Mat readCvImage(
-    const QString &path,
-    int flags
-)
+// Shared, bounded decoded-template cache. No screenshots are cached here.
+struct TemplateCacheEntry
 {
-    QFile file(path);
+    cv::Mat image;
+    QDateTime modified;
+    qint64 fileSize = 0;
+    qint64 bytes = 0;
+    quint64 used = 0;
+};
 
-    if (!file.open(QIODevice::ReadOnly))
-        return cv::Mat();
+struct TemplateCache
+{
+    QMutex mutex;
+    QHash<QString, TemplateCacheEntry> entries;
+    qint64 bytes = 0;
+    quint64 clock = 0;
+};
 
-    const QByteArray bytes =
-        file.readAll();
+TemplateCache &decodedTemplateCache()
+{
+    static TemplateCache cache;
+    return cache;
+}
 
-    if (bytes.isEmpty())
-        return cv::Mat();
+void clearDecodedTemplateCache()
+{
+    auto &cache = decodedTemplateCache();
+    QMutexLocker lock(&cache.mutex);
+    cache.entries.clear();
+    cache.bytes = 0;
+    cache.clock = 0;
+}
 
-    std::vector<uchar> buffer(
-        bytes.begin(),
-        bytes.end()
-    );
-
-    return cv::imdecode(
-        buffer,
-        flags
-    );
+cv::Mat readCvImage(const QString &path, int flags)
+{
+    constexpr qint64 maxBytes = 16 * 1024 * 1024;
+    constexpr int maxEntries = 256;
+    auto &cache = decodedTemplateCache();
+    const QFileInfo info(path);
+    if (!info.isFile()) return {};
+    const QString key = info.absoluteFilePath() + QLatin1Char('|') + QString::number(flags);
+    QMutexLocker lock(&cache.mutex);
+    auto found = cache.entries.find(key);
+    if (found != cache.entries.end()) {
+        if (found->modified == info.lastModified() && found->fileSize == info.size()) {
+            found->used = ++cache.clock;
+            // A caller may modify its Mat in place. Never expose cached pixels.
+            return found->image.clone();
+        }
+        cache.bytes -= found->bytes;
+        cache.entries.erase(found);
+    }
+    QFile file(info.absoluteFilePath());
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QByteArray bytes = file.readAll();
+    if (bytes.isEmpty()) return {};
+    const std::vector<uchar> buffer(bytes.begin(), bytes.end());
+    cv::Mat image = cv::imdecode(buffer, flags);
+    if (image.empty()) return image;
+    const qint64 decodedBytes = static_cast<qint64>(image.total() * image.elemSize());
+    if (decodedBytes <= 0 || decodedBytes > maxBytes) return image;
+    const QFileInfo after(info.absoluteFilePath());
+    if (after.size() != info.size() || after.lastModified() != info.lastModified()) return image;
+    while (!cache.entries.isEmpty() &&
+           (cache.bytes + decodedBytes > maxBytes || cache.entries.size() >= maxEntries)) {
+        auto victim = cache.entries.begin();
+        for (auto it = cache.entries.begin(); it != cache.entries.end(); ++it)
+            if (it->used < victim->used) victim = it;
+        cache.bytes -= victim->bytes;
+        cache.entries.erase(victim);
+    }
+    cache.entries.insert(key, TemplateCacheEntry{image.clone(), info.lastModified(),
+                                                info.size(), decodedBytes, ++cache.clock});
+    cache.bytes += decodedBytes;
+    return image;
 }
 
 cv::Mat scaledTemplate(
@@ -2156,6 +2209,9 @@ VisionEngine::VisionEngine(
       m_profileManager(profileManager),
       m_assetLibrary(assetLibrary)
 {
+    if (m_assetLibrary)
+        connect(m_assetLibrary, &AssetLibrary::reloaded, this,
+                []() { clearDecodedTemplateCache(); }, Qt::DirectConnection);
 }
 
 QString VisionEngine::adbPath() const
@@ -2306,94 +2362,68 @@ bool VisionEngine::ensureAdbConnected(
     return connected;
 }
 
-QImage VisionEngine::captureScreenshot(
-    QString *error
-) const
+QImage VisionEngine::captureScreenshot(QString *error) const
 {
-    QString connectError;
-
-    if (
-        !ensureAdbConnected(
-            &connectError
-        )
-    )
-    {
-        if (error)
-            *error = connectError;
-
-        return QImage();
+    if (error) error->clear();
+    if (!m_profileManager) {
+        if (error) *error = "Profile manager tidak tersedia.";
+        return {};
+    }
+    const auto config = m_profileManager->loadConfig();
+    const QString adb = config.adbPath.trimmed();
+    const QString device = QString("127.0.0.1:%1").arg(config.port);
+    if (adb.isEmpty() || !QFileInfo::exists(adb)) {
+        if (error) *error = QString("ADB tidak ditemukan: %1").arg(adb);
+        return {};
     }
 
-    const QString adb =
-        adbPath();
-
-    const QString device =
-        adbDevice();
-
-    QProcess process;
-
-    process.start(
-        adb,
-        {
-            "-s",
-            device,
-            "exec-out",
-            "screencap",
-            "-p"
+    // A successful, freshly decoded screencap is already evidence that this
+    // device is connected. Avoid two extra adb processes on every capture.
+    QString failure;
+    bool reconnect = false;
+    const auto capture = [&]() -> QImage {
+        reconnect = false;
+        QProcess process;
+        process.start(adb, {"-s", device, "exec-out", "screencap", "-p"});
+        if (!process.waitForStarted(5000)) {
+            failure = "ADB screenshot gagal start: " + process.errorString();
+            return {};
         }
-    );
-
-    if (
-        !process
-            .waitForFinished(
-                15000
-            )
-    )
-    {
-        process.kill();
-
-        if (error)
-        {
-            *error =
-                "Timeout saat mengambil screenshot ADB.";
+        if (!process.waitForFinished(15000)) {
+            process.kill();
+            process.waitForFinished(1000);
+            failure = "Timeout saat mengambil screenshot ADB.";
+            return {};
         }
+        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+            failure = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
+            if (failure.isEmpty())
+                failure = QString("Screenshot ADB exit code %1.").arg(process.exitCode());
+            reconnect = true;
+            return {};
+        }
+        const QImage image = QImage::fromData(process.readAllStandardOutput(), "PNG");
+        if (image.isNull()) {
+            failure = "Data screenshot ADB kosong atau bukan PNG.";
+            return {};
+        }
+        return image;
+    };
 
-        return QImage();
+    QImage image = capture();
+    if (!image.isNull()) return image;
+    if (reconnect) {
+        // Preserve recovery when a device is genuinely disconnected.
+        QString connectError;
+        if (ensureAdbConnected(&connectError)) {
+            image = capture();
+            if (!image.isNull()) return image;
+        } else if (!connectError.isEmpty()) {
+            failure = connectError;
+        }
     }
-
-    const QByteArray data =
-        process
-            .readAllStandardOutput();
-
-    if (data.isEmpty())
-    {
-        if (error)
-        {
-            *error =
-                "Screenshot ADB kosong. Cek emulator dan port ADB.";
-        }
-
-        return QImage();
-    }
-
-    const QImage image =
-        QImage::fromData(
-            data,
-            "PNG"
-        );
-
-    if (image.isNull())
-    {
-        if (error)
-        {
-            *error =
-                "Data screenshot ADB tidak bisa dibaca sebagai PNG.";
-        }
-
-        return QImage();
-    }
-
-    return image;
+    if (error) *error = failure;
+    return {};
 }
 
 VisionCropResult VisionEngine::captureCrop(
