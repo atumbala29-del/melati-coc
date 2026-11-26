@@ -6,6 +6,7 @@
 #include "../core/WorkerReader.h"
 #include "../core/AutomationConfig.h"
 #include "../core/ZoomStep.h"
+#include "../core/CustomPinch.h"
 #include "../widgets/ZoomCaptureDialog.h"
 #include "../widgets/AutomationStepsEditor.h"
 #include "../widgets/Studio.h"
@@ -125,7 +126,7 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     // Windows host mouse at a screenshot-selected position (not ADB pinch).
     auto *zoom=new QWidget;auto *zv=new QVBoxLayout(zoom);
     zv->setContentsMargins(8,8,8,8);zv->setSpacing(8);
-    zv->addWidget(Studio::label(t("Native MEmu: posisi bawaan, bekerja di background. Ctrl + Wheel: titik dari screenshot CoC, perlu MEmu bisa difokuskan dan memakai mouse Windows."),"HintText",true));
+    zv->addWidget(Studio::label(t("Native MEmu: posisi bawaan. Ctrl + Wheel: titik dari screenshot, memakai mouse Windows. Custom Pinch: empat titik, perlu touchscreen Protocol B yang writable via ADB."),"HintText",true));
     m_autoZoom=new QCheckBox(t("Zoom otomatis sebelum Attack"));
     m_autoZoom->setObjectName("ZoomEnabled");zv->addWidget(m_autoZoom);
     auto *resetZoom=new QPushButton(t("Reset Zoom default"));
@@ -140,6 +141,7 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     m_zoomMethod->setObjectName("ZoomMethod");
     m_zoomMethod->addItem(t("MEmu Native (stabil, tanpa koordinat)"),"MEMU");
     m_zoomMethod->addItem(t("MEmu Ctrl+Wheel (koordinat custom)"),"MEMU_WHEEL");
+    m_zoomMethod->addItem(t("Custom Pinch (2 jari, eksperimental)"),"CUSTOM_PINCH");
     zForm->addRow(t("Metode Zoom Out"),m_zoomMethod);
     auto *zoomPointButton=new QPushButton(t("Capture CoC & pilih pusat zoom"));
     zoomPointButton->setObjectName("ZoomSelectPoint");
@@ -147,10 +149,15 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     zoomTestButton->setObjectName("ZoomTestOneStep");
     auto *zoomPointRow=new QHBoxLayout;
     zoomPointRow->addWidget(zoomPointButton);zoomPointRow->addWidget(zoomTestButton);
+    auto *pinchButton=new QPushButton(t("Capture CoC & pilih 4 titik pinch"));
+    pinchButton->setObjectName("ZoomSelectPinch");
+    zoomPointRow->addWidget(pinchButton);
+    pinchButton->hide();
     zv->addLayout(zoomPointRow);
-    connect(m_zoomMethod,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,zoomPointButton,zoomTestButton](int){
+    connect(m_zoomMethod,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,zoomPointButton,zoomTestButton,pinchButton](int){
         const bool custom=m_zoomMethod->currentData().toString()=="MEMU_WHEEL";
-        zoomPointButton->setVisible(custom);zoomTestButton->setVisible(custom);
+        const bool pinch=m_zoomMethod->currentData().toString()=="CUSTOM_PINCH";
+        zoomPointButton->setVisible(custom);zoomTestButton->setVisible(custom||pinch);pinchButton->setVisible(pinch);
         refreshZoomSummary();
     });
     connect(zoomPointButton,&QPushButton::clicked,this,[this]{
@@ -169,13 +176,39 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
         refreshZoomSummary();
         m_status->setText(t("Titik zoom dipilih. Klik Simpan untuk semua profil."));
     });
+    connect(pinchButton,&QPushButton::clicked,this,[this]{
+        if(m_running||!m_vision)return;
+        QString error;const QImage image=m_vision->captureScreenshot(&error);
+        if(image.isNull()){QMessageBox::warning(this,t("Capture gagal"),error);return;}
+        const auto chosen=m_vision->selectPoints(this,image,"Pinch: 1=A start, 2=A end, 3=B start, 4=B end",4,4);
+        if(!chosen.accepted)return;
+        QJsonArray points;
+        for(const auto &p:chosen.points){points.append(double(p.x())/image.width());points.append(double(p.y())/image.height());}
+        auto cfg=m_draft;cfg["zoom_pinch_points"]=points;
+        if(!CustomPinch::points(cfg,image.size(),nullptr,&error)){QMessageBox::warning(this,t("Pinch invalid"),error);return;}
+        m_draft["zoom_pinch_points"]=points;
+        m_draft["zoom_pinch_width"]=image.width();m_draft["zoom_pinch_height"]=image.height();
+        refreshZoomSummary();m_status->setText(t("Empat titik pinch dipilih. Tes satu langkah, lalu Simpan untuk semua profil."));
+    });
     connect(zoomTestButton,&QPushButton::clicked,this,[this]{
         if(m_running)return;
-        if(m_zoomMethod->currentData().toString()!="MEMU_WHEEL")return;
+        const auto method=m_zoomMethod->currentData().toString();
+        if(method!="MEMU_WHEEL"&&method!="CUSTOM_PINCH")return;
         if(!m_vision) return;
         QString error;const QImage image=m_vision->captureScreenshot(&error);
         if(image.isNull()){QMessageBox::warning(this,t("Capture gagal"),error);return;}
         const auto profile=m_profiles->loadConfig();
+        if(method=="CUSTOM_PINCH") {
+            auto cfg=m_draft;
+            for(const QString key : {QString("zoom_pinch_rotation"),QString("zoom_duration_ms"),QString("zoom_step_delay_ms"),QString("zoom_settle_ms")})cfg[key]=m_numbers[key]->value();
+            ZoomStep::HostHooks hooks;
+            hooks.stopped=[](){return false;};
+            hooks.sleep=[](double seconds){QThread::msleep(static_cast<unsigned long>(std::max(0.0,seconds)*1000));return true;};
+            hooks.log=[this](const QString &message){m_status->setText(message);};
+            const bool ok=CustomPinch::run(profile.adbPath.trimmed().remove('"'),QString("127.0.0.1:%1").arg(profile.port),image.size(),cfg,1,hooks,&error);
+            QMessageBox::information(this,t("Tes Pinch"),ok?t("Event dua jari terkirim. Periksa hasil zoom di CoC."):error);
+            return;
+        }
         const QString memuc=ZoomStep::findMemucExecutable(profile.adbPath);
         const int delta=profile.port-21503;
         if(memuc.isEmpty()||delta<0||delta%10!=0){
@@ -208,11 +241,11 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
         n->setSingleStep(setting.decimals?0.1:1);m_numbers[setting.key]=n;
         const QString key=QString::fromLatin1(setting.key);
         if(key=="zoom_steps"||key=="zoom_step_delay_ms"||key=="zoom_settle_ms"||
-           key=="zoom_center_x"||key=="zoom_center_y")
+           key=="zoom_center_x"||key=="zoom_center_y"||key=="zoom_duration_ms"||key=="zoom_pinch_rotation")
             zForm->addRow(t(setting.label),n);
         else if(!key.startsWith("zoom_"))
             form->addRow(t(setting.label),n);
-        // Old ADB pinch radius/duration are preserved for migration only;
+        // Old ADB pinch radius settings are preserved for migration only;
         // never execute simultaneous swipe commands.
     }
     zv->addLayout(zForm);zv->addStretch();
@@ -223,6 +256,7 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
         for(const auto &setting:AutomationConfig::numberSettings())
             if(QString::fromLatin1(setting.key).startsWith("zoom_"))
                 m_numbers[setting.key]->setValue(setting.initial);
+        m_draft.remove("zoom_pinch_points");m_draft.remove("zoom_pinch_width");m_draft.remove("zoom_pinch_height");
         m_autoZoom->setChecked(true);
         m_zoomMethod->setCurrentIndex(m_zoomMethod->findData("MEMU"));
         refreshZoomSummary();
@@ -263,6 +297,11 @@ bool AutomationPage::save()
     m_draft["check_worker_before_upgrade"]=m_checkWorkerBeforeUpgrade->isChecked();
     m_draft["auto_zoom"]=m_autoZoom->isChecked();
     m_draft["zoom_method"]=m_zoomMethod->currentData().toString();
+    if(m_draft.value("zoom_method").toString()=="CUSTOM_PINCH") {
+        QString error;
+        const QSize size(m_draft.value("zoom_pinch_width").toInt(),m_draft.value("zoom_pinch_height").toInt());
+        if(!CustomPinch::points(m_draft,size,nullptr,&error)){m_status->setText(error);return false;}
+    }
     m_draft["wall_resource"]=m_resource->currentData().toString();
     const auto builder=counter("builder").value("asset_id").toString();
     if(m_checkWorkerBeforeUpgrade->isChecked()&&!builder.isEmpty()&&builder==counter("research").value("asset_id").toString()){m_status->setText(t("Indikator builder dan riset harus memakai aset berbeda."));return false;}
@@ -288,6 +327,12 @@ void AutomationPage::refreshZoomSummary()
         const double x=m_numbers.value("zoom_center_x")?m_numbers.value("zoom_center_x")->value():50;
         const double y=m_numbers.value("zoom_center_y")?m_numbers.value("zoom_center_y")->value():50;
         m_zoomSummary->setText(t("Custom Ctrl+Wheel: ")+QString("X=%1%, Y=%2%. Fokus MEmu & kursor digunakan sementara; uji sebelum otomatis.").arg(x).arg(y));
+    }else if(m_zoomMethod && m_zoomMethod->currentData().toString()=="CUSTOM_PINCH") {
+        const auto a=m_draft.value("zoom_pinch_points").toArray();
+        if(a.size()!=8)m_zoomSummary->setText(t("Custom Pinch: pilih 4 titik dahulu. Perlu touchscreen Protocol B yang writable lewat ADB."));
+        else m_zoomSummary->setText(QString("Custom Pinch: A (%1%,%2%) -> (%3%,%4%); B (%5%,%6%) -> (%7%,%8%). Tes sebelum otomatis.")
+            .arg(a[0].toDouble()*100,0,'f',1).arg(a[1].toDouble()*100,0,'f',1).arg(a[2].toDouble()*100,0,'f',1).arg(a[3].toDouble()*100,0,'f',1)
+            .arg(a[4].toDouble()*100,0,'f',1).arg(a[5].toDouble()*100,0,'f',1).arg(a[6].toDouble()*100,0,'f',1).arg(a[7].toDouble()*100,0,'f',1));
     }else m_zoomSummary->setText(t("Mode native MEmu: posisi mengikuti bawaan emulator."));
 }
 QJsonObject AutomationPage::counter(const QString &key) const {auto c=m_draft.value(key).toObject();c["asset_id"]=m_counterAssets[key]->currentData().toString();return c;}

@@ -1,5 +1,6 @@
 #include "../src/core/AutomationConfig.h"
 #include "../src/core/ZoomStep.h"
+#include "../src/core/CustomPinch.h"
 #include "../src/core/UpgradeRunner.h"
 #include "../src/core/WorkerReader.h"
 #include "../src/core/ProfileManager.h"
@@ -133,6 +134,20 @@ void coreTests()
           "custom zoom point validates in 1280x720 screenshot");
     check(!ZoomStep::validateCenter({{"zoom_center_x",100},{"zoom_center_y",43}}, {1280,720}),
           "zoom center beyond 95 percent fails closed");
+
+    const QJsonObject pinch={{"zoom_method","CUSTOM_PINCH"},{"zoom_pinch_points",QJsonArray{.18,.5,.42,.5,.82,.5,.58,.5}}};
+    check(AutomationConfig::normalized(pinch).value("zoom_method").toString()=="CUSTOM_PINCH","custom pinch survives normalization");
+    QVector<QPointF> pinchPoints;
+    check(CustomPinch::points(pinch,QSize(1280,720),&pinchPoints),"inward pinch accepts two separate paths");
+    check(!CustomPinch::points({{"zoom_pinch_points",QJsonArray{.18,.5,.82,.5,.82,.5,.18,.5}}},QSize(1280,720)),"crossing pinch rejected");
+    const QString deviceFixture=QStringLiteral("add device 1: /dev/input/event3\n ABS_MT_SLOT : value 0, min 0, max 9\n ABS_MT_POSITION_X : value 0, min 0, max 1279\n ABS_MT_POSITION_Y : value 0, min 0, max 719\n ABS_MT_TRACKING_ID : value 0, min 0, max 65535\n INPUT_PROP_DIRECT\n");
+    const auto pinchDevices=CustomPinch::devices(deviceFixture);
+    check(pinchDevices.size()==1,"detect one direct Protocol B device");
+    if(pinchDevices.size()==1 && pinchPoints.size()==4) {
+        const auto script=CustomPinch::script(pinchDevices.first(),pinchPoints,0,500);
+        check(script.contains("sendevent /dev/input/event3 3 57 1") && script.contains("sendevent /dev/input/event3 3 57 2") && script.contains("MELATI_PINCH_OK"),"pinch script emits both contacts and completion marker");
+    }
+    check(CustomPinch::devices(deviceFixture+deviceFixture).size()==2,"ambiguous devices detected for fail-closed runtime");
 
     QString error;auto target=targetFixture();check(AutomationConfig::validateSteps(target["steps"].toArray(),true,&error),"complete upgrade flow valid");
     for(int remove:{0,1,3,4}){auto a=target["steps"].toArray();a.removeAt(remove);check(!AutomationConfig::validateSteps(a,true,&error),"mandatory worker/select/confirm/verify cannot be omitted");}

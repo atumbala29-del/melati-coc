@@ -43,6 +43,7 @@ add_executable(Melati WIN32
     src/core/ScrollStep.h
     src/core/ScrollStep.cpp
     src/core/ZoomStep.h
+    src/core/CustomPinch.h
     src/core/ZoomStep.cpp
     src/core/WallFlowStore.h
     src/core/WallFlowStore.cpp

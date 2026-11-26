@@ -1,5 +1,6 @@
 #include "ScrollStep.h"
 #include "ZoomStep.h"
+#include "CustomPinch.h"
 #include "BattleEngine.h"
 #include "AutomationConfig.h"
 #include "AssetLibrary.h"
@@ -203,8 +204,19 @@ int BattleEngine::memuVmIndex(const QString &memuc) const {
 
 bool BattleEngine::zoomOutFlow(int steps) const {
     const auto config=m_profileManager ? m_profileManager->loadConfig().automation : QJsonObject{};
-    // Always use MEmu's native zoomout. Historical ADB_PINCH profile values
-    // must never cause simultaneous ADB swipes (which can pan the base).
+    // Custom Protocol B is opt-in. Legacy ADB_PINCH remains disabled.
+    if (config.value("zoom_method").toString()=="CUSTOM_PINCH") {
+        QString error;
+        const QImage screenshot=m_visionEngine ? m_visionEngine->captureScreenshot(&error) : QImage();
+        if(screenshot.isNull()) { log("[CUSTOM PINCH] Screenshot gagal: "+error);return false; }
+        ZoomStep::HostHooks hooks;
+        hooks.stopped=[this](){return stopped();};
+        hooks.sleep=[this](double seconds){return sleepInterruptible(seconds);};
+        hooks.log=[this](const QString &message){log(message);};
+        const bool ok=CustomPinch::run(adbPath(),adbDevice(),screenshot.size(),config,steps,hooks,&error);
+        if(!ok&&!stopped())log("[CUSTOM PINCH] "+error);
+        return ok;
+    }
     const QString memuc=findMemucExecutable();
     if(memuc.isEmpty()){ log("   ❌ [FLOW] memuc.exe tidak ditemukan untuk ZOOM_OUT."); return false; }
     const int vm=memuVmIndex(memuc);

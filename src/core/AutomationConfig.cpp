@@ -18,6 +18,7 @@ QList<AutomationConfig::NumberSetting> AutomationConfig::numberSettings()
         {"zoom_start_radius","Zoom pinch: radius awal (%)",30,5,45,0},
         {"zoom_end_radius","Zoom pinch: radius akhir (%)",8,1,30,0},
         {"zoom_duration_ms","Zoom pinch: durasi (ms)",500,100,3000,0},
+        {"zoom_pinch_rotation","Pinch: rotasi mapping (0/1/2/3 x 90 derajat)",0,0,3,0},
         {"zoom_step_delay_ms","Zoom: jeda antar gerakan (ms)",80,0,2000,0},
         {"zoom_settle_ms","Zoom: jeda sesudah selesai (ms)",350,0,5000,0},
         {"next_wait","Jeda Next Enemy (s)",6,0,60,1},
@@ -137,7 +138,8 @@ QJsonObject AutomationConfig::normalized(const QJsonObject &input)
     // Legacy ADB_PINCH profiles migrate automatically. Android's input swipe
     // sends independent gestures rather than true multitouch in common MEmu
     // installations, resulting in unwanted camera panning instead of zoom.
-    r["zoom_method"]=(input.value("zoom_method").toString()=="MEMU_WHEEL" ? "MEMU_WHEEL" : "MEMU");
+    r["zoom_method"]=(input.value("zoom_method").toString()=="MEMU_WHEEL" ? "MEMU_WHEEL" :
+        input.value("zoom_method").toString()=="CUSTOM_PINCH" ? "CUSTOM_PINCH" : "MEMU");
     // Avoid a zero-length or reversed pinch gesture.
     if (r.value("zoom_end_radius").toDouble() >= r.value("zoom_start_radius").toDouble())
         r["zoom_end_radius"]=std::max(1.0, r.value("zoom_start_radius").toDouble()-1.0);

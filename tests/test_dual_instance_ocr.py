@@ -20,11 +20,11 @@ assert 'GetSystemTimes' in main and 'GlobalMemoryStatusEx' in main
 assert 'std::mutex hostInputMutex' in zoom
 assert 'indexes.size() == 1' not in runtime[runtime.index('int memuVmIndex('):runtime.index('bool zoomOutHomeBeforeAttack(')]
 assert 'indexes.size()==1' not in battle[battle.index('int BattleEngine::memuVmIndex('):battle.index('bool BattleEngine::zoomOutFlow(')]
-assert 'QTemporaryDir temp' in ocr
+assert 'QTemporaryDir temp' not in ocr and 'process.closeWriteChannel()' in ocr
 pair=ocr[ocr.index('HomeOcrDebugResult OcrEngine::readSinglePair'):ocr.index('HomeOcrDebugResult OcrEngine::debugHomeResources')]
 assert pair.count('captureScreenshot(')==1
 assert 'screenshot.copy(goldArea)' in pair and 'screenshot.copy(elixirArea)' in pair
-assert 'writeOcrPng(goldPath, gold)' in pair and 'writeOcrPng(elixirPath, elixir)' in pair
+assert 'runTesseract(gold, result.tesseractPath' in pair and 'runTesseract(elixir, result.tesseractPath' in pair
 assert 'readSinglePair(false, true)' in ocr and 'readSinglePair(false, false)' in ocr
 assert 'readSinglePair(true, true)' in ocr and 'readSinglePair(true, false)' in ocr
 assert pair.count('runTesseract(') == 2
