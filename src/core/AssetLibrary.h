@@ -29,6 +29,17 @@ struct VisualAsset
 
     QStringList templateValues;
     QStringList templatePaths;
+    QJsonObject variantPriorities;
+
+    bool usesVariantPriority() const { return role.startsWith("battle_popup_", Qt::CaseInsensitive); }
+    int priorityForImage(const QString &value) const {
+        return qBound(1, variantPriorities.value(value).toInt(1), 99);
+    }
+    int priorityForPath(const QString &path) const {
+        if (path == imagePath) return priorityForImage(imageValue);
+        const int index = templatePaths.indexOf(path);
+        return index >= 0 ? priorityForImage(templateValues.value(index)) : 1;
+    }
 
     bool primaryExists = false;
     int existingTemplateCount = 0;
@@ -97,6 +108,9 @@ public:
         QString *error = nullptr);
     bool setPrimaryImage(const QString &assetId, const QString &imageValue,
         QString *error = nullptr);
+
+    bool setVariantPriority(const QString &assetId, const QString &imageValue,
+                            int priority, QString *error = nullptr);
 
     bool recaptureAsset(
         const QString &assetId,

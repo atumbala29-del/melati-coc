@@ -280,7 +280,8 @@ VisionMatch BattleEngine::detectRoleOnImage(const QString &role,const QImage &sc
     VisionMatch best; if(!m_assetLibrary||!m_visionEngine||screen.isNull()) return best; QString e;
     for(const auto &a:m_assetLibrary->assetsForRole(role)) {
         if(!a.enabled) continue; auto f=m_visionEngine->detectAssetOnImage(a.id,screen,&e);
-        if(f.found && (!best.found || f.score>best.score)) best=f;
+        if(f.found && (!best.found || f.variantPriority < best.variantPriority ||
+            (f.variantPriority == best.variantPriority && f.score > best.score))) best=f;
     }
     return best;
 }
@@ -1756,8 +1757,8 @@ bool BattleEngine::handleBattlePopups()
             ++handled;
             if (m_recoveryAction) m_recoveryAction();
             foundAny = true;
-            log(QString("   [BATTLE POPUP] %1 @ (%2, %3) score=%4")
-                .arg(name).arg(match.x).arg(match.y).arg(match.score, 0, 'f', 3));
+            log(QString("   [BATTLE POPUP] %1 @ (%2, %3) score=%4 priority=%5")
+                .arg(name).arg(match.x).arg(match.y).arg(match.score, 0, 'f', 3).arg(match.variantPriority));
             const double wait = qBound(0.0, num(watcher.value("after_click_wait"), 0.65), 10.0);
             if (wait > 0.0 && !sleepInterruptible(wait)) return false;
             // A successful click invalidates this frame. Check chained popups

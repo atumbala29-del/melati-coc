@@ -3464,9 +3464,11 @@ void ToolsPage::testVisualAsset(
         return;
     }
     if (found.found) {
-        QMessageBox::information(this,"Vision Test",
-            QString("%1 terdeteksi.\nPosition: (%2, %3)\nScore: %4")
-                .arg(name).arg(found.x).arg(found.y).arg(found.score,0,'f',4));
+        QString result = QString("%1 terdeteksi.\nPosition: (%2, %3)\nScore: %4")
+                .arg(name).arg(found.x).arg(found.y).arg(found.score,0,'f',4);
+        if (asset && asset->usesVariantPriority())
+            result += QString("\nPriority: %1\nTemplate: %2").arg(found.variantPriority).arg(QFileInfo(found.templatePath).fileName());
+        QMessageBox::information(this,"Vision Test",result);
     } else {
         const double confidence=asset ? asset->confidence : 0.80;
         QMessageBox::warning(this,"Vision Test",
@@ -5479,6 +5481,33 @@ void ToolsPage::showAssetDetails(const QString &id)
         makePrimary->setEnabled(!m_runtimeRunning && !primary && !image.isNull());
         makePrimary->setMinimumWidth(0);
         tileLayout->addWidget(makePrimary);
+        if (asset.usesVariantPriority()) {
+            auto *priority = button(QString("Priority: %1").arg(asset.priorityForImage(value)));
+            priority->setObjectName("BattlePopupVariantPriority");
+            priority->setProperty("uiLiteral", true);
+            priority->setProperty("assetEditAction", true);
+            priority->setProperty("canEditIdle", true);
+            priority->setEnabled(!m_runtimeRunning);
+            priority->setToolTip("1 = highest priority. Equal priority uses highest confidence.");
+            priority->setMinimumWidth(0);
+            tileLayout->addWidget(priority);
+            connect(priority, &QPushButton::clicked, this, [this, id = asset.id, value]() {
+                if (m_runtimeRunning || !m_assetLibrary) return;
+                const auto *current = m_assetLibrary->findById(id);
+                if (!current || !current->usesVariantPriority()) return;
+                bool ok = false;
+                const int selected = QInputDialog::getInt(this, "Battle Popup Priority",
+                    "Priority (1 = highest, 99 = lowest):", current->priorityForImage(value), 1, 99, 1, &ok);
+                if (!ok || m_runtimeRunning) return;
+                QString error;
+                if (!m_assetLibrary->setVariantPriority(id, value, selected, &error)) {
+                    QMessageBox::warning(this, "Battle Popup Priority", error);
+                    return;
+                }
+                refreshAssets();
+                emit assetLibraryReloaded();
+            });
+        }
         connect(makePrimary, &QPushButton::clicked, this, [this, id = asset.id, value]() {
             makePrimaryAssetImage(id, value);
         });

@@ -599,6 +599,8 @@ bool AssetLibrary::reload()
             }
         }
 
+        if (asset.usesVariantPriority())
+            asset.variantPriorities = object.value("variant_priorities").toObject();
         m_assets.append(asset);
     }
 
@@ -1286,6 +1288,11 @@ bool AssetLibrary::deleteImage(
         kept = variants;
     }
     asset["templates"] = kept;
+    auto priorities = asset.value("variant_priorities").toObject();
+    for (const auto &key : priorities.keys()) {
+        if (pathKey(key) == targetKey) priorities.remove(key);
+    }
+    if (asset.contains("variant_priorities")) asset["variant_priorities"] = priorities;
     assets.replace(assetIndex, asset);
     root["assets"] = assets;
 
@@ -1423,6 +1430,48 @@ bool AssetLibrary::setPrimaryImage(const QString &assetId, const QString &imageV
         return true;
     }
     return fail(QStringLiteral("Aset sudah tidak tersedia."));
+}
+
+bool AssetLibrary::setVariantPriority(const QString &assetId, const QString &imageValue,
+                                      int priority, QString *error)
+{
+    if (error) error->clear();
+    const auto fail = [error](const QString &message) {
+        if (error) *error = message;
+        return false;
+    };
+    if (priority < 1 || priority > 99 || imageValue.trimmed().isEmpty())
+        return fail("Priority harus 1-99 dan gambar harus valid.");
+    QFile file(m_libraryPath);
+    if (!file.open(QIODevice::ReadOnly)) return fail("Gagal membuka daftar aset.");
+    QJsonParseError parseError;
+    const auto document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    file.close();
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()
+        || !document.object().value("assets").isArray())
+        return fail("Daftar aset tidak valid. Priority tidak disimpan.");
+    auto root = document.object();
+    auto assets = root.value("assets").toArray();
+    const auto target = imageValue.trimmed();
+    for (int i = 0; i < assets.size(); ++i) {
+        auto asset = assets.at(i).toObject();
+        if (asset.value("id").toString().trimmed() != assetId.trimmed()) continue;
+        if (!asset.value("role").toString().trimmed().startsWith("battle_popup_", Qt::CaseInsensitive))
+            return fail("Priority khusus aset Battle Popup.");
+        bool found = asset.value("image").toString().trimmed() == target;
+        for (const auto &value : asset.value("templates").toArray())
+            if (value.isString() && value.toString().trimmed() == target) found = true;
+        if (!found) return fail("Gambar sudah tidak tersedia.");
+        auto priorities = asset.value("variant_priorities").toObject();
+        priorities[target] = priority;
+        asset["variant_priorities"] = priorities;
+        assets.replace(i, asset);
+        root["assets"] = assets;
+        if (!writeLibraryRoot(root)) return fail("Gagal menyimpan priority.");
+        reload();
+        return true;
+    }
+    return fail("Aset sudah tidak tersedia.");
 }
 
 bool AssetLibrary::recaptureAsset(

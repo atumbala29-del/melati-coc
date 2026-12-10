@@ -29,6 +29,7 @@ struct VisionMatch
     int y = 0;
     double score = 0.0;
     QString templatePath;
+    int variantPriority = 1;
 };
 
 struct VisionPointResult

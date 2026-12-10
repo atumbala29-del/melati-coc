@@ -2801,11 +2801,18 @@ VisionMatch VisionEngine::detectAssetOnImage(
         ||
         asset.role == "upgrade_elixir";
 
-    for (
-        const QString &path :
-            imagePaths(asset)
-    )
+    const bool usePriority = asset.usesVariantPriority();
+    QStringList candidates = imagePaths(asset);
+    if (usePriority) {
+        std::stable_sort(candidates.begin(), candidates.end(), [&asset](const QString &a, const QString &b) {
+            return asset.priorityForPath(a) < asset.priorityForPath(b);
+        });
+    }
+    for (const QString &path : candidates)
     {
+        const int priority = usePriority ? asset.priorityForPath(path) : 1;
+        // Once a valid match exists, skip all lower-priority groups.
+        if (usePriority && best.found && priority > best.variantPriority) break;
         cv::Mat templateGray =
             readCvImage(
                 path,
@@ -2951,6 +2958,7 @@ VisionMatch VisionEngine::detectAssetOnImage(
 
             best.score = score;
             best.templatePath = path;
+            best.variantPriority = priority;
         }
     }
 
