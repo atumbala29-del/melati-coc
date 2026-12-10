@@ -531,7 +531,7 @@ public:
                     return false;
                 }
 
-                if (battleOk && !stopped()) ++m_completedBattles;
+                if (battleOk && !stopped()) recordCompletedBattle();
                 if (!sleepRandomRest())
                     break;
 
@@ -616,7 +616,7 @@ public:
                 return false;
             }
 
-            if (battleOk && !stopped()) ++m_completedBattles;
+            if (battleOk && !stopped()) recordCompletedBattle();
             if (!sleepRandomRest())
                 break;
         }
@@ -669,7 +669,7 @@ public:
     // If ADB is still reachable, restart the same runtime snapshot after 5 seconds.
     bool runWithAutoRestart(QString *message)
     {
-        int restartNo = 0;
+        m_consecutiveAutoRestarts = 0;
         while (!stopped())
         {
             QString attemptMessage;
@@ -696,12 +696,12 @@ public:
                 return false;
             }
 
-            if (!AutomationConfig::restartAllowed(restartNo, static_cast<int>(policy("max_restarts")))) {
-                log("[AUTO RESTART] Batas restart sesi tercapai. Bot dihentikan.");
-                if(message)*message="Batas restart sesi tercapai.";
+            if (!AutomationConfig::restartAllowed(m_consecutiveAutoRestarts, static_cast<int>(policy("max_restarts")))) {
+                log("[AUTO RESTART] Batas restart berturut-turut tercapai. Bot dihentikan.");
+                if(message)*message="Batas restart berturut-turut tercapai.";
                 status("STOPPED");return false;
             }
-            ++restartNo;
+            ++m_consecutiveAutoRestarts;
             status("ADB CHECK");
             log(QString("⚠️ [AUTO RESTART] Runtime berhenti karena kondisi internal: %1")
                     .arg(attemptMessage.isEmpty() ? QString("unknown error") : attemptMessage));
@@ -716,7 +716,7 @@ public:
 
             const double restartDelay=policy("restart_delay");
             status("RESTART WAIT");
-            log(QString("[AUTO RESTART] %1/%2 · tunggu %3 s").arg(restartNo).arg(policy("max_restarts")).arg(restartDelay));
+            log(QString("[AUTO RESTART] %1/%2 · tunggu %3 s").arg(m_consecutiveAutoRestarts).arg(policy("max_restarts")).arg(restartDelay));
             if(!sleepInterruptible(restartDelay))return false;
         }
 
@@ -801,6 +801,18 @@ private:
     QSet<QString> m_customCallStack;
     bool m_searchRestartBlocked = false;
     qint64 m_completedBattles = 0;
+    int m_consecutiveAutoRestarts = 0;
+
+    void recordCompletedBattle()
+    {
+        ++m_completedBattles;
+        // Reset only after a completed battle/return-home cycle and successful
+        // after-flow triggers. Merely relaunching CoC is not a healthy cycle.
+        if (m_consecutiveAutoRestarts > 0) {
+            m_consecutiveAutoRestarts = 0;
+            log("[AUTO RESTART] Siklus battle berhasil. Counter restart direset ke 0.");
+        }
+    }
     qint64 m_lastWallCheckBattle = 0;
     bool m_hasCheckedWallResources = false;
 

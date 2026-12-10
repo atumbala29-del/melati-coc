@@ -147,7 +147,7 @@ constexpr std::array kTranslations = {
     Translation{"Role", "Role"},
     Translation{"Jeda / timeout (s)", "Wait / timeout (s)"},
     Translation{"Builder tersedia > 0. Atur indikator di Tools > Otomasi.", "Available builders > 0. Configure the indicator in Tools > Automation."},
-    Translation{"Batas restart per sesi", "Restart limit per session"},
+    Translation{"Batas restart berturut-turut", "Consecutive restart limit"},
     Translation{"Jeda restart (s)", "Restart delay (s)"},
     Translation{"Tunggu buka game (s)", "Game launch timeout (s)"},
     Translation{"Jumlah zoom otomatis", "Auto zoom count"},

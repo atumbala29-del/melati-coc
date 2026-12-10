@@ -8,7 +8,7 @@
 QList<AutomationConfig::NumberSetting> AutomationConfig::numberSettings()
 {
     return {
-        {"max_restarts","Batas restart per sesi",3,0,20,0},
+        {"max_restarts","Batas restart berturut-turut",3,0,20,0},
         {"restart_delay","Jeda restart (s)",5,1,120,1},
         {"cold_launch_wait","Tunggu buka game (s)",30,5,180,1},
         {"zoom_steps","Jumlah zoom otomatis",6,1,20,0},
