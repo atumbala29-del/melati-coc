@@ -18,7 +18,8 @@ namespace CustomPinch {
 struct Axis { int min = 0, max = 0; bool valid = false; };
 struct Device {
     QString path;
-    Axis x, y, slots, tracking, pressure, major;
+    // Qt defines slots as a macro; do not use it as a C++ identifier.
+    Axis x, y, touchSlots, tracking, pressure, major;
     bool direct = false, button = false;
 };
 inline Axis axis(const QString &block, const QString &name)
@@ -45,10 +46,10 @@ inline QVector<Device> devices(const QString &output)
         d.path=m.captured(1); d.direct=block.contains("INPUT_PROP_DIRECT");
         d.button=block.contains("BTN_TOUCH");
         d.x=axis(block,"ABS_MT_POSITION_X"); d.y=axis(block,"ABS_MT_POSITION_Y");
-        d.slots=axis(block,"ABS_MT_SLOT"); d.tracking=axis(block,"ABS_MT_TRACKING_ID");
+        d.touchSlots=axis(block,"ABS_MT_SLOT"); d.tracking=axis(block,"ABS_MT_TRACKING_ID");
         d.pressure=axis(block,"ABS_MT_PRESSURE"); d.major=axis(block,"ABS_MT_TOUCH_MAJOR");
-        if(d.direct && d.x.valid && d.y.valid && d.slots.valid && d.slots.min==0 &&
-           d.slots.max>=1 && d.tracking.valid && d.tracking.min<=1 && d.tracking.max>=2)
+        if(d.direct && d.x.valid && d.y.valid && d.touchSlots.valid && d.touchSlots.min==0 &&
+           d.touchSlots.max>=1 && d.tracking.valid && d.tracking.min<=1 && d.tracking.max>=2)
             result.append(d);
     }
     return result;

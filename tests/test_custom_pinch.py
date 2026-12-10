@@ -7,6 +7,9 @@ a=read('src/pages/AutomationPage.cpp')
 c=read('src/core/AutomationConfig.cpp')
 for key in ('ABS_MT_SLOT','ABS_MT_POSITION_X','ABS_MT_POSITION_Y','ABS_MT_TRACKING_ID','INPUT_PROP_DIRECT','test -w','getevent -lp','MELATI_PINCH_OK'):
     assert key in h,key
+# Qt's slots macro must not collide with a member declaration or access.
+assert 'Axis x, y, touchSlots, tracking, pressure, major;' in h
+assert 'd.slots' not in h and 'd.touchSlots' in h
 assert 'add(3,47,slot)' in h and 'add(3,57,slot+1)' in h
 assert 'add(3,57,-1)' in h and 'add(0,0,0)' in h
 assert 'trap \'release\' 0' in h and 'releaseCommands(d,true)' in h
