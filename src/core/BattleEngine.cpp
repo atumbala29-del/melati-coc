@@ -1651,443 +1651,142 @@ bool BattleEngine::clickFlowAsset(const QString &assetId) { QString e;auto f=m_v
 void BattleEngine::loadBattlePopupConfig()
 {
     m_battlePopupEnabled = false;
+    m_handlingBattlePopup = false;
     m_battlePopupWatchers = QJsonArray();
     m_battlePopupLastClickMs.clear();
+    m_battlePopupClock.start();
+    m_battlePopupNextScanMs = 0;
+    m_battlePopupIntervalMs = qRound64(policy("battle_popup_interval") * 1000.0);
 
     if (!m_assetLibrary)
         return;
 
-    const QJsonObject root =
-        BattlePopupStore::load(
-            m_assetLibrary
-                ->globalPath(
-                    "battle_popup_watchers.json"
-                )
-        );
+    const QJsonObject root = BattlePopupStore::load(
+        m_assetLibrary->globalPath("battle_popup_watchers.json"));
+    m_battlePopupEnabled = BattlePopupStore::enabled(root);
+    if (!m_battlePopupEnabled) return;
 
-    m_battlePopupEnabled =
-        BattlePopupStore::enabled(
-            root
-        );
-
-    m_battlePopupWatchers =
-        BattlePopupStore::watchers(
-            root
-        );
-
-    if (
-        m_battlePopupEnabled
-        &&
-        !m_battlePopupWatchers.isEmpty()
-    )
-    {
-        int ready = 0;
-
-        for (
-            const QJsonValue &value
-            :
-            m_battlePopupWatchers
-        )
-        {
-            if (!value.isObject())
-                continue;
-
-            const QJsonObject watcher =
-                value.toObject();
-
-            if (
-                !watcher
-                    .value("enabled")
-                    .toBool(true)
-            )
-            {
-                continue;
-            }
-
-            const QString role =
-                watcher
-                    .value("role")
-                    .toString()
-                    .trimmed();
-
-            if (
-                !role.isEmpty()
-                &&
-                m_assetLibrary
-                &&
-                !m_assetLibrary
-                    ->assetsForRole(
-                        role
-                    )
-                    .isEmpty()
-            )
-            {
-                ++ready;
-            }
-        }
-
-        log(
-            QString(
-                "   👁 [BATTLE POPUP] Watcher aktif: %1/%2 popup siap."
-            )
-            .arg(ready)
-            .arg(
-                m_battlePopupWatchers
-                    .size()
-            )
-        );
+    const auto configured = BattlePopupStore::watchers(root);
+    // Assets and Tools are locked while a runtime is running. Keep only usable
+    // watchers in the battle snapshot, so empty/disabled lists never capture.
+    for (const auto &value : configured) {
+        if (!value.isObject()) continue;
+        const auto watcher = value.toObject();
+        const QString id = watcher.value("id").toString().trimmed();
+        const QString role = watcher.value("role").toString().trimmed();
+        if (!watcher.value("enabled").toBool(true) || id.isEmpty() || role.isEmpty()) continue;
+        const auto assets = m_assetLibrary->assetsForRole(role);
+        if (std::any_of(assets.cbegin(), assets.cend(),
+                        [](const VisualAsset &asset) { return asset.enabled; }))
+            m_battlePopupWatchers.append(watcher);
     }
+    log(QString("   [BATTLE POPUP] Watcher aktif: %1/%2 popup siap. Interval scan %3s.")
+        .arg(m_battlePopupWatchers.size()).arg(configured.size())
+        .arg(m_battlePopupIntervalMs / 1000.0, 0, 'f', 1));
 }
 
 bool BattleEngine::handleBattlePopups()
 {
-    if (
-        stopped()
-        ||
-        !m_battleRunning
-        ||
-        !m_battlePopupEnabled
-        ||
-        m_battlePopupWatchers.isEmpty()
-        ||
-        !m_assetLibrary
-        ||
-        !m_visionEngine
-    )
-    {
+    if (stopped() || !m_battleRunning || !m_battlePopupEnabled ||
+        m_battlePopupWatchers.isEmpty() || !m_assetLibrary || !m_visionEngine)
         return !stopped();
-    }
+    if (m_handlingBattlePopup || !m_battlePopupClock.isValid()) return true;
 
-    if (m_handlingBattlePopup)
-        return true;
-
-    m_handlingBattlePopup =
-        true;
-
-    struct Guard
-    {
-        bool *flag = nullptr;
-
-        ~Guard()
-        {
-            if (flag)
-                *flag = false;
-        }
-    } guard{
-        &m_handlingBattlePopup
+    // Cheap gate shared by ALL deployment/wait callers. The clock and deadline
+    // belong to this BattleEngine, never to another emulator/runtime.
+    if (m_battlePopupClock.elapsed() < m_battlePopupNextScanMs) return true;
+    const auto eligible = [this](const QJsonObject &watcher, qint64 now) {
+        const auto id = watcher.value("id").toString().trimmed();
+        const auto last = m_battlePopupLastClickMs.value(id, -1);
+        const double cooldown = qBound(0.0, num(watcher.value("cooldown"), 2.0), 60.0);
+        return last < 0 || now - last >= qRound64(cooldown * 1000.0);
     };
+    const auto anyEligible = [&]() {
+        const auto now = m_battlePopupClock.elapsed();
+        for (const auto &value : m_battlePopupWatchers)
+            if (eligible(value.toObject(), now)) return true;
+        return false;
+    };
+    if (!anyEligible()) return true;
 
-    constexpr int MaxConsecutiveActions =
-        10;
-
-    int handled =
-        0;
-
-    while (
-        handled
-        <
-        MaxConsecutiveActions
-        &&
-        !stopped()
-        &&
-        m_battleRunning
-    )
-    {
-        QString error;
-
-        const QImage screen =
-            m_visionEngine
-                ->captureScreenshot(
-                    &error
-                );
-
-        if (screen.isNull())
-        {
-            log(
-                QString(
-                    "   ⚠️ [BATTLE POPUP] Screenshot gagal: %1"
-                )
-                .arg(
-                    error.isEmpty()
-                        ? QString("unknown")
-                        : error
-                )
-            );
-
-            // Watcher bersifat interrupt tambahan. Satu frame gagal tidak
-            // boleh sendiri mematikan battle; runtime utama tetap menentukan
-            // apakah ADB benar-benar putus dan auto-restart v27 akan menangani.
-            return true;
+    m_handlingBattlePopup = true;
+    struct Guard {
+        bool &handling;
+        QElapsedTimer &clock;
+        qint64 &nextScan;
+        qint64 interval;
+        ~Guard() {
+            // Cool down AFTER the scan/chain completes, including capture errors.
+            // A slow screenshot cannot cause back-to-back expensive scans.
+            nextScan = clock.elapsed() + interval;
+            handling = false;
         }
+    } guard{m_handlingBattlePopup, m_battlePopupClock,
+            m_battlePopupNextScanMs, m_battlePopupIntervalMs};
 
-        bool foundAny =
-            false;
-
-        const qint64 now =
-            QDateTime
-                ::currentMSecsSinceEpoch();
-
-        for (
-            const QJsonValue &value
-            :
-            m_battlePopupWatchers
-        )
-        {
-            if (
-                !value.isObject()
-                ||
-                stopped()
-            )
-            {
-                continue;
-            }
-
-            const QJsonObject watcher =
-                value.toObject();
-
-            if (
-                !watcher
-                    .value("enabled")
-                    .toBool(true)
-            )
-            {
-                continue;
-            }
-
-            const QString id =
-                watcher
-                    .value("id")
-                    .toString()
-                    .trimmed();
-
-            const QString role =
-                watcher
-                    .value("role")
-                    .toString()
-                    .trimmed();
-
-            const QString name =
-                watcher
-                    .value("name")
-                    .toString(
-                        role
-                    );
-
-            if (
-                id.isEmpty()
-                ||
-                role.isEmpty()
-                ||
-                m_assetLibrary
-                    ->assetsForRole(
-                        role
-                    )
-                    .isEmpty()
-            )
-            {
-                continue;
-            }
-
-            const double cooldown =
-                qBound(
-                    0.0,
-                    num(
-                        watcher
-                            .value(
-                                "cooldown"
-                            ),
-                        2.0
-                    ),
-                    60.0
-                );
-
-            const qint64 last =
-                m_battlePopupLastClickMs
-                    .value(
-                        id,
-                        0
-                    );
-
-            if (
-                last > 0
-                &&
-                now - last
-                <
-                qRound64(
-                    cooldown
-                    *
-                    1000.0
-                )
-            )
-            {
-                continue;
-            }
-
-            const VisionMatch match =
-                detectRoleOnImage(
-                    role,
-                    screen
-                );
-
-            if (!match.found)
-                continue;
-
-            if (
-                !adbClick(
-                    match.x,
-                    match.y
-                )
-            )
-            {
-                log(
-                    QString(
-                        "   ❌ [BATTLE POPUP] Gagal klik '%1'."
-                    )
-                    .arg(name)
-                );
-
+    constexpr int MaxConsecutiveActions = 10;
+    int handled = 0;
+    while (handled < MaxConsecutiveActions && !stopped() && m_battleRunning) {
+        if (!anyEligible()) return !stopped();
+        QString error;
+        const QImage screen = m_visionEngine->captureScreenshot(&error);
+        if (screen.isNull()) {
+            log(QString("   [BATTLE POPUP] Screenshot gagal: %1")
+                .arg(error.isEmpty() ? QString("unknown") : error));
+            // Watcher failure alone must not abort a battle.
+            return !stopped();
+        }
+        bool foundAny = false;
+        const auto now = m_battlePopupClock.elapsed();
+        for (const auto &value : m_battlePopupWatchers) {
+            if (stopped()) return false;
+            const auto watcher = value.toObject();
+            if (!eligible(watcher, now)) continue;
+            const auto id = watcher.value("id").toString().trimmed();
+            const auto role = watcher.value("role").toString().trimmed();
+            const auto name = watcher.value("name").toString(role);
+            const VisionMatch match = detectRoleOnImage(role, screen);
+            if (!match.found) continue;
+            if (stopped()) return false;
+            if (!adbClick(match.x, match.y)) {
+                log(QString("   [BATTLE POPUP] Gagal klik '%1'.").arg(name));
                 return false;
             }
-
-            m_battlePopupLastClickMs[
-                id
-            ] =
-                QDateTime
-                    ::currentMSecsSinceEpoch();
-
+            m_battlePopupLastClickMs[id] = m_battlePopupClock.elapsed();
             ++handled;
             if (m_recoveryAction) m_recoveryAction();
-
-            foundAny =
-                true;
-
-            log(
-                QString(
-                    "   🛡 [BATTLE POPUP] %1 @ (%2, %3) score=%4"
-                )
-                .arg(name)
-                .arg(match.x)
-                .arg(match.y)
-                .arg(
-                    match.score,
-                    0,
-                    'f',
-                    3
-                )
-            );
-
-            const double wait =
-                qBound(
-                    0.0,
-                    num(
-                        watcher
-                            .value(
-                                "after_click_wait"
-                            ),
-                        0.65
-                    ),
-                    10.0
-                );
-
-            if (
-                wait > 0.0
-                &&
-                !sleepInterruptible(
-                    wait
-                )
-            )
-            {
-                return false;
-            }
-
-            // Setelah klik, ambil frame baru dari awal agar popup berantai
-            // (A -> B -> C) bisa ditangani tanpa mengulang Battle Flow.
+            foundAny = true;
+            log(QString("   [BATTLE POPUP] %1 @ (%2, %3) score=%4")
+                .arg(name).arg(match.x).arg(match.y).arg(match.score, 0, 'f', 3));
+            const double wait = qBound(0.0, num(watcher.value("after_click_wait"), 0.65), 10.0);
+            if (wait > 0.0 && !sleepInterruptible(wait)) return false;
+            // A successful click invalidates this frame. Check chained popups
+            // with a fresh screenshot, bypassing the normal scan interval.
             break;
         }
-
-        if (!foundAny)
-            return true;
+        if (!foundAny) return !stopped();
     }
-
-    if (
-        handled
-        >=
-        MaxConsecutiveActions
-    )
-    {
-        log(
-            "   ⚠️ [BATTLE POPUP] Guard 10 aksi tercapai. Scan dihentikan sementara untuk mencegah loop klik."
-        );
-    }
-
+    if (handled >= MaxConsecutiveActions)
+        log("   [BATTLE POPUP] Guard 10 aksi tercapai. Scan dihentikan sementara untuk mencegah loop klik.");
     return !stopped();
 }
 
-bool BattleEngine::battleSleepInterruptible(
-    double seconds
-)
+bool BattleEngine::battleSleepInterruptible(double seconds)
 {
-    const qint64 total =
-        qRound64(
-            std::max(
-                0.0,
-                seconds
-            )
-            *
-            1000.0
-        );
-
-    qint64 elapsed =
-        0;
-
-    while (
-        elapsed
-        <
-        total
-    )
-    {
-        if (stopped())
-            return false;
-
-        if (
-            m_battleRunning
-            &&
-            !handleBattlePopups()
-        )
-        {
-            return false;
-        }
-
-        const qint64 chunk =
-            std::min<qint64>(
-                250,
-                total - elapsed
-            );
-
-        if (
-            !sleepInterruptible(
-                chunk
-                /
-                1000.0
-            )
-        )
-        {
-            return false;
-        }
-
-        elapsed +=
-            chunk;
+    const qint64 total = qRound64(std::max(0.0, seconds) * 1000.0);
+    QElapsedTimer elapsed;
+    elapsed.start();
+    // Count capture/matching time within the existing delay, not on top of it.
+    // A real popup's after-click wait still runs in handleBattlePopups().
+    while (elapsed.elapsed() < total) {
+        if (stopped()) return false;
+        if (m_battleRunning && !handleBattlePopups()) return false;
+        const qint64 remaining = total - elapsed.elapsed();
+        if (remaining <= 0) break;
+        const qint64 chunk = std::min<qint64>(250, remaining);
+        if (!sleepInterruptible(chunk / 1000.0)) return false;
     }
-
-    if (
-        m_battleRunning
-        &&
-        !handleBattlePopups()
-    )
-    {
-        return false;
-    }
-
+    // Do not add one last blocking scan after the requested wait has expired.
     return !stopped();
 }
 

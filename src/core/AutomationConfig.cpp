@@ -33,6 +33,7 @@ QList<AutomationConfig::NumberSetting> AutomationConfig::numberSettings()
         {"legacy_wave_drop_ms","Legacy Wave: jeda antar drop (ms)",160,0,1000,0},
         {"legacy_wave_group_ms","Legacy Wave: jeda antar grup (ms)",300,0,3000,0},
         {"legacy_wave_group_size","Legacy Wave: jumlah drop per grup",4,1,6,0},
+        {"battle_popup_interval","Battle Popup: interval scan (s)",2.0,0.5,10.0,1},
         {"wall_add","Batas Add Wall",50,1,200,0},
         {"wall_remove","Batas Remove Wall",3,1,50,0},
         {"wall_cycles","Batas putaran Wall",2,1,2,0},

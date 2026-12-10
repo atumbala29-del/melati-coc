@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -73,6 +74,9 @@ private:
     bool m_handlingBattlePopup = false;
     QJsonArray m_battlePopupWatchers;
     QHash<QString, qint64> m_battlePopupLastClickMs;
+    QElapsedTimer m_battlePopupClock;
+    qint64 m_battlePopupNextScanMs = 0;
+    qint64 m_battlePopupIntervalMs = 2000;
 
     // v22: global spell counter untuk trigger skill hero di tengah row spell.
     int m_spellDropCount = 0;

@@ -40,6 +40,7 @@ constexpr std::array kTranslations = {
     Translation{"Legacy Wave: jeda antar drop (ms)","Legacy Wave: delay between drops (ms)"},
     Translation{"Legacy Wave: jeda antar grup (ms)","Legacy Wave: pause between groups (ms)"},
     Translation{"Legacy Wave: jumlah drop per grup","Legacy Wave: drops per group"},
+    Translation{"Battle Popup: interval scan (s)","Battle Popup: scan interval (s)"},
     Translation{"Urutan: cari Wall, pilih Wall, tutup popup, lalu upgrade. Berlaku untuk kedua mode.", "Find Wall, select Wall, close popup, then upgrade. Applies to both modes."},
     Translation{"Semua profil · Disimpan otomatis. Upgrade dimulai setelah semua langkah selesai.", "All profiles · Auto-saved. Upgrade starts after every step completes."},
     Translation{"Lewati jika tombol tidak terlihat", "Skip if the button is not visible"},
