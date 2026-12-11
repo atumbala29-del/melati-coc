@@ -44,6 +44,8 @@
 #include <QPixmap>
 #include <QDateTime>
 #include <QCloseEvent>
+#include <QEvent>
+#include <QDebug>
 #include <QFile>
 #include <QFileDialog>
 #include <QGuiApplication>
@@ -238,6 +240,7 @@ MainWindow::MainWindow(QWidget *parent)
         [this](bool enabled)
         {
             m_rememberWindowPosition = enabled;
+            if (m_windowStateSaveTimer) m_windowStateSaveTimer->stop();
             saveWindowState();
         }
     );
@@ -766,8 +769,15 @@ MainWindow::MainWindow(QWidget *parent)
     applySkin(UiLanguage::isModernSkin(), false);
 
 
-    // v33: restore sesudah seluruh layout/window selesai dibangun.
-    QTimer::singleShot(0, this, [this]() { restoreRememberedWindowGeometry(); refreshInstanceProfiles(); refreshInstanceControls(); });
+    // Restore after constructing the final layout, but before main() calls show().
+    // Startup move/resize events must not overwrite the persisted coordinates.
+    restoreRememberedWindowGeometry();
+    QTimer::singleShot(0, this, [this]() {
+        refreshInstanceProfiles();
+        refreshInstanceControls();
+        m_windowGeometryReady = true;
+        captureWindowGeometry();
+    });
 }
 
 QString MainWindow::windowStatePath() const
@@ -786,15 +796,34 @@ void MainWindow::loadWindowState()
     m_rememberWindowPosition = doc.object().value("remember").toBool(false);
 }
 
+void MainWindow::captureWindowGeometry()
+{
+    if (!m_windowGeometryReady || !m_rememberWindowPosition ||
+        !isVisible() || isMinimized() || m_closing)
+        return;
+    m_lastWindowGeometry = saveGeometry();
+    const QRect normal = normalGeometry();
+    m_lastNormalWindowRect = normal.isValid() ? normal : geometry();
+}
+
 void MainWindow::saveWindowState()
 {
+    // Do not persist startup defaults or an unshown license-rejected window.
+    if (!m_windowGeometryReady || !isVisible()) return;
     const QString path = windowStatePath();
     if (path.isEmpty()) return;
 
-    QDir().mkpath(QFileInfo(path).absolutePath());
+    captureWindowGeometry();
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+        qWarning() << "Window state: cannot create directory" << path;
+        return;
+    }
     QLockFile lock(path + ".lock");
     lock.setStaleLockTime(30000);
-    if (!lock.tryLock(1000)) return;
+    if (!lock.tryLock(1000)) {
+        qWarning() << "Window state: cannot acquire lock" << path;
+        return;
+    }
 
     QJsonObject root;
     QFile existing(path);
@@ -803,22 +832,34 @@ void MainWindow::saveWindowState()
         if (doc.isObject()) root = doc.object();
     }
 
-    // v33.2: simpan rectangle eksplisit. saveGeometry()/restoreGeometry() bisa
-    // dikoreksi lagi oleh initial layout Qt sehingga width kembali ke default.
-    root["version"] = 5;
+    // Native Qt geometry retains window-frame position, normal size, screen
+    // information and maximized state. Keep explicit coordinates as fallback.
+    root["version"] = 6;
     root["remember"] = m_rememberWindowPosition;
-    if (m_rememberWindowPosition) {
-        const QRect g = geometry();
-        root["x"] = g.x();
-        root["y"] = g.y();
-        root["width"] = g.width();
-        root["height"] = g.height();
+    if (m_rememberWindowPosition && !m_lastWindowGeometry.isEmpty()) {
+        root["geometry"] = QString::fromLatin1(m_lastWindowGeometry.toBase64());
+        const QRect g = m_lastNormalWindowRect;
+        if (g.isValid()) {
+            root["x"] = g.x();
+            root["y"] = g.y();
+            root["width"] = g.width();
+            root["height"] = g.height();
+        }
     }
 
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) return;
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    file.commit();
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "Window state: cannot open" << path << file.errorString();
+        return;
+    }
+    const QByteArray bytes = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    if (file.write(bytes) != bytes.size()) {
+        qWarning() << "Window state: incomplete write" << path << file.errorString();
+        file.cancelWriting();
+        return;
+    }
+    if (!file.commit())
+        qWarning() << "Window state: commit failed" << path << file.errorString();
 }
 
 void MainWindow::restoreRememberedWindowGeometry()
@@ -831,6 +872,14 @@ void MainWindow::restoreRememberedWindowGeometry()
     if (!doc.isObject()) return;
 
     const QJsonObject root = doc.object();
+    const QByteArray native = QByteArray::fromBase64(root.value("geometry").toString().toLatin1());
+    if (root.value("version").toInt(1) >= 6 && !native.isEmpty() && restoreGeometry(native)) {
+        // Do not reopen minimized. Keep the original maximized state if any.
+        if (isMinimized()) setWindowState(windowState() & ~Qt::WindowMinimized);
+        m_lastWindowGeometry = saveGeometry();
+        m_lastNormalWindowRect = normalGeometry();
+        return;
+    }
     QRect requested;
 
     const bool hasExplicitRect =
@@ -847,25 +896,16 @@ void MainWindow::restoreRememberedWindowGeometry()
             root.value("height").toInt()
         );
     } else {
-        // Migrasi sekali dari format v33 lama. Setelah window bergerak/resize/close,
-        // file otomatis ditulis ulang sebagai x/y/width/height versi terbaru.
-        const QByteArray legacy = QByteArray::fromBase64(
-            root.value("geometry").toString().toLatin1()
-        );
-        if (legacy.isEmpty() || !restoreGeometry(legacy)) return;
-        requested = geometry();
+        // Older builds sometimes stored only native geometry.
+        if (!native.isEmpty() && restoreGeometry(native)) {
+            if (isMinimized()) setWindowState(windowState() & ~Qt::WindowMinimized);
+            m_lastWindowGeometry = saveGeometry();
+            m_lastNormalWindowRect = normalGeometry();
+        }
+        return;
     }
 
     if (requested.width() <= 0 || requested.height() <= 0) return;
-
-    // Migrate the older large layout once, preserving its center. Future saved
-    // desktop dimensions are respected without repeatedly shrinking the window.
-    const int stateVersion = root.value("version").toInt(1);
-    if (stateVersion < 5 && (requested.width() > 740 || requested.height() > 520)) {
-        const QPoint center=requested.center();
-        requested.setSize(QSize(qMin(requested.width(),740),qMin(requested.height(),520)));
-        requested.moveCenter(center);
-    }
 
     QScreen *targetScreen = QGuiApplication::screenAt(requested.center());
     if (!targetScreen) {
@@ -901,8 +941,11 @@ void MainWindow::restoreRememberedWindowGeometry()
 
 void MainWindow::scheduleWindowStateSave()
 {
-    if (m_rememberWindowPosition && m_windowStateSaveTimer)
-        m_windowStateSaveTimer->start();
+    if (!m_windowGeometryReady || !m_rememberWindowPosition ||
+        !isVisible() || isMinimized() || m_closing) return;
+    // Cache the last visible geometry immediately, but debounce disk writes.
+    captureWindowGeometry();
+    if (m_windowStateSaveTimer) m_windowStateSaveTimer->start();
 }
 
 void MainWindow::moveEvent(QMoveEvent *event)
@@ -917,8 +960,21 @@ void MainWindow::resizeEvent(QResizeEvent *event)
     scheduleWindowStateSave();
 }
 
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::WindowStateChange)
+        scheduleWindowStateSave();
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    // Save at the FIRST close request, before asynchronous runtime shutdown.
+    // A second close after the workers stop must not overwrite the snapshot.
+    if (!m_closing) {
+        if (m_windowStateSaveTimer) m_windowStateSaveTimer->stop();
+        saveWindowState();
+    }
     stopAllInstances();
     if ((m_primaryRuntime && m_primaryRuntime->isRunning()) || (m_secondaryRuntime && m_secondaryRuntime->isRunning())) {
         m_closing = true;
@@ -926,7 +982,6 @@ void MainWindow::closeEvent(QCloseEvent *event)
         return;
     }
     if (m_windowStateSaveTimer) m_windowStateSaveTimer->stop();
-    saveWindowState();
     QMainWindow::closeEvent(event);
 }
 

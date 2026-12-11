@@ -4,6 +4,8 @@
 #include <QString>
 #include <QSet>
 #include <QElapsedTimer>
+#include <QByteArray>
+#include <QRect>
 
 class QCloseEvent;
 class QButtonGroup;
@@ -42,6 +44,7 @@ protected:
     void moveEvent(QMoveEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     QStackedWidget *pages = nullptr;
@@ -71,6 +74,9 @@ private:
     QButtonGroup *m_navigationGroup = nullptr;
 
     bool m_rememberWindowPosition = false;
+    bool m_windowGeometryReady = false;
+    QByteArray m_lastWindowGeometry;
+    QRect m_lastNormalWindowRect;
     QTimer *m_windowStateSaveTimer = nullptr;
 
     RuntimeEngine *m_primaryRuntime = nullptr;
@@ -116,6 +122,7 @@ private:
     QString windowStatePath() const;
     void loadWindowState();
     void saveWindowState();
+    void captureWindowGeometry();
     void restoreRememberedWindowGeometry();
     void scheduleWindowStateSave();
     void updateProfileState();
