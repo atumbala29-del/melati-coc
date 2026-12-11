@@ -1,0 +1,49 @@
+/* Opt-in only: scope new UI to TealGoldRoot. Existing Theme.h remains active. */
+QWidget#TealGoldRoot, QWidget#TealGoldRoot QWidget {
+    font-family: "Segoe UI"; font-size: 12px; color: #EDF5F7;
+}
+QWidget#TealGoldRoot { background: #0B1D24; }
+QWidget#TealGoldRoot QLabel { background: transparent; border: none; }
+QFrame#TgSidebar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #102830,stop:1 #0B1D24); border-right: 1px solid #31565E; }
+QFrame#TgCard { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #142D35,stop:1 #0F252D); border: 1px solid #31565E; border-radius: 8px; }
+QLabel#TgTitle { font-size: 22px; font-weight: 700; }
+QLabel#TgSection { font-size: 14px; font-weight: 600; }
+QLabel#TgCaption { color: #B7C9CD; font-size: 10px; }
+QLabel#TgMetric { font-size: 14px; font-weight: 600; }
+QLabel#TgStatus { color: #70E9DE; border: 1px solid #00A99A; border-radius: 12px; padding: 4px 8px; background: #103A3C; font-weight: 600; }
+QLabel#TgStatus[active="false"] { color: #B7C9CD; border-color: #52676D; background: #20343B; }
+QPushButton#TgButton, QToolButton#TgNav {
+    background: #162F37; border: 1px solid #45636B; border-radius: 7px; padding: 5px 9px;
+}
+QPushButton#TgButton:hover, QToolButton#TgNav:hover { background: #1C4149; border-color: #70E9DE; }
+QPushButton#TgButton:pressed { background: #0C252D; }
+QPushButton#TgButton:focus, QToolButton#TgNav:focus { border-color: #F8DB83; }
+QPushButton#TgButton[variant="gold"] { color: #261D09; font-weight: 700; border: 1px solid #F8DB83; background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #F6D881,stop:1 #C69736); }
+QPushButton#TgButton[variant="gold"]:hover { background: #F4D379; }
+QPushButton#TgButton[variant="gold"]:pressed { background: #B88A2F; }
+QPushButton#TgButton[variant="danger"] { color: #FFB1AF; border: 1px solid #E65C65; background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #502C32,stop:1 #2A2025); }
+QPushButton#TgButton[variant="danger"]:hover { background: #71343D; }
+QPushButton#TgButton[variant="danger"]:pressed { background: #412128; }
+QPushButton#TgButton[variant="teal"] { color: #EDF5F7; border: 1px solid #00CDBB; background: #103238; }
+QPushButton#TgButton[variant="teal"]:hover { background: #154B4D; }
+QPushButton#TgButton[variant="mode"]:checked { border: 1px solid #00E6CF; font-weight: 600; background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #087B73,stop:0.55 #095750,stop:1 #083D3D); }
+QToolButton#TgNav { text-align: left; background: transparent; border-color: transparent; }
+QToolButton#TgNav:checked { color: #FFF4CB; background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #4C4428,stop:1 #233B36); border: 1px solid #A98A47; border-left: 2px solid #F8DB83; }
+QPushButton#TgButton:disabled, QToolButton#TgNav:disabled { color: #71858C; background: #243A41; border-color: #344B52; }
+QWidget#TealGoldRoot QLineEdit, QWidget#TealGoldRoot QComboBox, QWidget#TealGoldRoot QSpinBox, QWidget#TealGoldRoot QDoubleSpinBox {
+    background: #132E36; border: 1px solid #45636B; border-radius: 6px; padding: 3px 6px;
+    selection-background-color: #087A70; selection-color: #EDF5F7;
+}
+QWidget#TealGoldRoot QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 18px; border: none; }
+QWidget#TealGoldRoot QComboBox::down-arrow { image: url(:/ui/dropdown_arrow.png); width: 9px; height: 6px; }
+QWidget#TealGoldRoot QAbstractItemView { background: #102830; border: 1px solid #31565E; alternate-background-color: #142D35; selection-background-color: #12534F; selection-color: #EDF5F7; }
+QWidget#TealGoldRoot QHeaderView::section { background: #1B3941; border: 0; border-bottom: 1px solid #45636B; padding: 5px; font-weight: 600; }
+QWidget#TealGoldRoot QTabWidget::pane { border: 1px solid #31565E; border-radius: 6px; }
+QWidget#TealGoldRoot QTabBar::tab { background: #132E36; padding: 5px 10px; border: 1px solid #31565E; }
+QWidget#TealGoldRoot QTabBar::tab:selected { background: #12534F; border-color: #00CDBB; }
+QWidget#TealGoldRoot QPlainTextEdit, QWidget#TealGoldRoot QTextEdit { background: #0A2027; border: 1px solid #31565E; border-radius: 6px; }
+QWidget#TealGoldRoot QScrollBar:vertical { width: 9px; background: #0B1D24; margin: 0; }
+QWidget#TealGoldRoot QScrollBar:horizontal { height: 9px; background: #0B1D24; margin: 0; }
+QWidget#TealGoldRoot QScrollBar::handle { background: #3B5C64; border-radius: 4px; min-height: 20px; min-width: 20px; }
+QWidget#TealGoldRoot QScrollBar::add-line, QWidget#TealGoldRoot QScrollBar::sub-line { width: 0; height: 0; }
+QWidget#TealGoldRoot QScrollBar::add-page, QWidget#TealGoldRoot QScrollBar::sub-page { background: none; }

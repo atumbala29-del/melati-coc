@@ -5,4 +5,44 @@
     <file alias="studio_up.png">assets/studio_up.png</file>
     <file alias="studio_check.png">assets/studio_check.png</file>
   </qresource>
+  <qresource prefix="/themes/teal_gold">
+    <file alias="branding/mark.png">resources/themes/teal_gold/branding/mark.png</file>
+    <file alias="backgrounds/castle.png">resources/themes/teal_gold/backgrounds/castle.png</file>
+    <file alias="dashboard/townhall.png">resources/themes/teal_gold/dashboard/townhall.png</file>
+    <file alias="icons/atlas.png">resources/themes/teal_gold/icons/atlas.png</file>
+    <file alias="icons/dashboard.svg">resources/themes/teal_gold/icons/dashboard.svg</file>
+    <file alias="icons/settings.svg">resources/themes/teal_gold/icons/settings.svg</file>
+    <file alias="icons/lineup.svg">resources/themes/teal_gold/icons/lineup.svg</file>
+    <file alias="icons/tools.svg">resources/themes/teal_gold/icons/tools.svg</file>
+    <file alias="icons/log.svg">resources/themes/teal_gold/icons/log.svg</file>
+    <file alias="icons/instances.svg">resources/themes/teal_gold/icons/instances.svg</file>
+    <file alias="icons/play.svg">resources/themes/teal_gold/icons/play.svg</file>
+    <file alias="icons/stop.svg">resources/themes/teal_gold/icons/stop.svg</file>
+    <file alias="icons/attack.svg">resources/themes/teal_gold/icons/attack.svg</file>
+    <file alias="icons/status.svg">resources/themes/teal_gold/icons/status.svg</file>
+    <file alias="icons/license.svg">resources/themes/teal_gold/icons/license.svg</file>
+    <file alias="icons/device.svg">resources/themes/teal_gold/icons/device.svg</file>
+    <file alias="icons/timer.svg">resources/themes/teal_gold/icons/timer.svg</file>
+    <file alias="icons/stats.svg">resources/themes/teal_gold/icons/stats.svg</file>
+    <file alias="icons/wall.svg">resources/themes/teal_gold/icons/wall.svg</file>
+    <file alias="icons/building.svg">resources/themes/teal_gold/icons/building.svg</file>
+    <file alias="icons/hero.svg">resources/themes/teal_gold/icons/hero.svg</file>
+    <file alias="icons/troops.svg">resources/themes/teal_gold/icons/troops.svg</file>
+    <file alias="icons/spell.svg">resources/themes/teal_gold/icons/spell.svg</file>
+    <file alias="icons/target.svg">resources/themes/teal_gold/icons/target.svg</file>
+    <file alias="icons/event.svg">resources/themes/teal_gold/icons/event.svg</file>
+    <file alias="icons/popup.svg">resources/themes/teal_gold/icons/popup.svg</file>
+    <file alias="icons/multiwall.svg">resources/themes/teal_gold/icons/multiwall.svg</file>
+    <file alias="icons/position.svg">resources/themes/teal_gold/icons/position.svg</file>
+    <file alias="icons/profile.svg">resources/themes/teal_gold/icons/profile.svg</file>
+    <file alias="icons/load.svg">resources/themes/teal_gold/icons/load.svg</file>
+    <file alias="icons/save.svg">resources/themes/teal_gold/icons/save.svg</file>
+    <file alias="icons/add.svg">resources/themes/teal_gold/icons/add.svg</file>
+    <file alias="icons/delete.svg">resources/themes/teal_gold/icons/delete.svg</file>
+    <file alias="icons/language.svg">resources/themes/teal_gold/icons/language.svg</file>
+    <file alias="icons/recovery.svg">resources/themes/teal_gold/icons/recovery.svg</file>
+    <file alias="icons/info.svg">resources/themes/teal_gold/icons/info.svg</file>
+    <file alias="tokens.json">resources/themes/teal_gold/tokens.json</file>
+    <file alias="TealGold.qss">themes/TealGold.qss</file>
+  </qresource>
 </RCC>
