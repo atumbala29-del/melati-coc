@@ -1608,11 +1608,28 @@ bool BattleEngine::activateHeroNow(const QString &assetId,const QString &reason)
         log(QString("   ❌ [HERO SKILL] Asset '%1' bukan HERO.").arg(id));
         return false;
     }
+    const auto &hero = lineup[idx];
+    const int clicks = qBound(1, hero.heroSkillClicks, 10);
+    const double delay = qBound(0.0, hero.heroSkillDelaySeconds, 10.0);
     bool ok=false;auto p=resolveLineupPosition(idx,false,&ok);if(!ok)return false;
-    if(!adbClick(p.x(),p.y()))return false;
-    m_heroSkillsActivated.insert(id);
-    log(QString("   ✦ [HERO SKILL] %1 @ (%2, %3) [%4]").arg(id).arg(p.x()).arg(p.y()).arg(reason));
-    return true;
+    for (int click = 0; click < clicks; ++click) {
+        if (stopped()) return false;
+        if (!adbClick(p.x(),p.y())) {
+            log(QString("   [HERO SKILL] %1: ADB click %2/%3 failed; sequence stopped.")
+                .arg(id).arg(click+1).arg(clicks));
+            return false;
+        }
+        // Mark on the first successful tap. A partial sequence must not be
+        // replayed by a later spell or HERO_SKILL trigger.
+        m_heroSkillsActivated.insert(id);
+        log(QString("   ✦ [HERO SKILL] %1 @ (%2, %3) [%4] click %5/%6")
+            .arg(id).arg(p.x()).arg(p.y()).arg(reason).arg(click+1).arg(clicks));
+        // Reuse the existing throttled watcher and elapsed-time wait.
+        // Single-tap profiles incur no new delay or popup scan.
+        if (click + 1 < clicks && delay > 0.0 && !battleSleepInterruptible(delay))
+            return false;
+    }
+    return !stopped();
 }
 
 void BattleEngine::noteSpellDropped() {

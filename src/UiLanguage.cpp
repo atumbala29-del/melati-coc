@@ -32,6 +32,12 @@ struct Translation
 };
 
 constexpr std::array kTranslations = {
+    Translation{"Klik","Clicks"},
+    Translation{"Jeda","Delay"},
+    Translation{"Jumlah total klik skill hero pada satu trigger.","Total hero skill clicks per trigger."},
+    Translation{"Klik skill hero","Hero skill clicks"},
+    Translation{"Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.","Delay between hero skill clicks; no extra delay after the final click."},
+    Translation{"Jeda skill hero","Hero skill delay"},
     Translation{"STATUS RUNTIME","RUNTIME STATUS"},
     Translation{"Simpan otomatis aktif","AUTO-SAVE ON"},
     Translation{"Sesi","Session"},

@@ -42,6 +42,9 @@ struct LineupItem
     // v22: 0 = ikuti HERO_SKILL di Attack Flow / legacy timer.
     // >0 = aktifkan skill hero otomatis setelah total spell sebanyak nilai ini dijatuhkan.
     int heroSkillAfterSpells = 0;
+    // Per hero, total skill taps and delay between taps (not after the final tap).
+    int heroSkillClicks = 1;
+    double heroSkillDelaySeconds = 0.5;
 
     // v32: jeda antar cast untuk row SPELL ini.
     // Row SPELL baru default 0.5s. Profile lama tanpa field ini dimigrasikan

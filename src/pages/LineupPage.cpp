@@ -1109,6 +1109,8 @@ void LineupPage::renderRows()
         rowAssetCombo->setToolTip(subText);
 
         QSpinBox *heroSkillSpin = nullptr;
+        QSpinBox *heroClicksSpin = nullptr;
+        QDoubleSpinBox *heroDelaySpin = nullptr;
         QFrame *heroSkillControl = nullptr;
 
         if (item.type.trimmed().toUpper() == "HERO")
@@ -1120,14 +1122,13 @@ void LineupPage::renderRows()
                 "LineupSkillControl"
             );
 
-            auto *heroSkillLayout =
-                new QHBoxLayout(heroSkillControl);
-
-            heroSkillLayout->setContentsMargins(
-                5, 0, 4, 0
-            );
-
-            heroSkillLayout->setSpacing(4);
+            auto *heroSettings = new QVBoxLayout(heroSkillControl);
+            heroSettings->setContentsMargins(3, 2, 3, 2);
+            heroSettings->setSpacing(3);
+            auto *heroSkillLayout = new QHBoxLayout;
+            heroSkillLayout->setContentsMargins(0,0,0,0);
+            heroSkillLayout->setSpacing(2);
+            heroSettings->addLayout(heroSkillLayout);
 
             auto *heroSkillLabel =
                 new QLabel("SKILL");
@@ -1179,6 +1180,44 @@ void LineupPage::renderRows()
             heroSkillLayout->addWidget(heroSkillLabel);
             heroSkillLayout->addWidget(heroSkillSpin);
             heroSkillLayout->addLayout(skillSteps);
+
+            auto *clickRow = new QHBoxLayout;
+            clickRow->setSpacing(3);
+            auto *clickLabel = new QLabel(UiLanguage::translate(QStringLiteral("Klik")));
+            clickLabel->setObjectName("LineupSkillLabel");
+            heroClicksSpin = new ScrollSafeSpinBox;
+            heroClicksSpin->setObjectName("LineupHeroClicksSpin");
+            heroClicksSpin->setRange(1,10);
+            heroClicksSpin->setValue(qBound(1,item.heroSkillClicks,10));
+            heroClicksSpin->setFixedWidth(64);
+            heroClicksSpin->setFixedHeight(27);
+            heroClicksSpin->setToolTip(UiLanguage::translate(QStringLiteral("Jumlah total klik skill hero pada satu trigger.")));
+            heroClicksSpin->setAccessibleName(UiLanguage::translate(QStringLiteral("Klik skill hero")));
+            clickRow->addWidget(clickLabel,1);
+            clickRow->addWidget(heroClicksSpin);
+            heroSettings->addLayout(clickRow);
+
+            auto *delayRow = new QHBoxLayout;
+            delayRow->setSpacing(3);
+            auto *delayLabel = new QLabel(UiLanguage::translate(QStringLiteral("Jeda")));
+            delayLabel->setObjectName("LineupSkillLabel");
+            heroDelaySpin = new ScrollSafeDoubleSpinBox;
+            heroDelaySpin->setObjectName("LineupHeroDelaySpin");
+            heroDelaySpin->setRange(0.0,10.0);
+            heroDelaySpin->setDecimals(1);
+            heroDelaySpin->setSingleStep(0.1);
+            heroDelaySpin->setValue(qBound(0.0,item.heroSkillDelaySeconds,10.0));
+            heroDelaySpin->setSuffix(" s");
+            heroDelaySpin->setFixedWidth(64);
+            heroDelaySpin->setFixedHeight(27);
+            heroDelaySpin->setToolTip(UiLanguage::translate(QStringLiteral("Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.")));
+            heroDelaySpin->setAccessibleName(UiLanguage::translate(QStringLiteral("Jeda skill hero")));
+            heroDelaySpin->setEnabled(heroClicksSpin->value()>1);
+            delayRow->addWidget(delayLabel,1);
+            delayRow->addWidget(heroDelaySpin);
+            heroSettings->addLayout(delayRow);
+            connect(heroClicksSpin,qOverload<int>(&QSpinBox::valueChanged),heroDelaySpin,
+                    [heroDelaySpin](int clicks){ heroDelaySpin->setEnabled(clicks>1); });
 
             connect(
                 skillUp,
@@ -1325,6 +1364,13 @@ void LineupPage::renderRows()
                 }
             );
         }
+
+        if (heroClicksSpin)
+            connect(heroClicksSpin,qOverload<int>(&QSpinBox::valueChanged),this,
+                    [this,index](int value){ setHeroSkillClicks(index,value); });
+        if (heroDelaySpin)
+            connect(heroDelaySpin,qOverload<double>(&QDoubleSpinBox::valueChanged),this,
+                    [this,index](double value){ setHeroSkillDelaySeconds(index,value); });
 
         if (spellDelaySpin)
         {
@@ -1577,6 +1623,11 @@ void LineupPage::replaceRowAsset(
         item.heroSkillAfterSpells = 0;
     }
 
+    if (newType != "HERO" || oldType != "HERO") {
+        item.heroSkillClicks = 1;
+        item.heroSkillDelaySeconds = 0.5;
+    }
+
     if (newType == "SPELL" && oldType != "SPELL")
         item.spellDelaySeconds = 0.5;
 
@@ -1611,6 +1662,24 @@ void LineupPage::setHeroSkillAfterSpells(
     item.heroSkillAfterSpells =
         qMax(0, spellCount);
 
+    saveToProfile();
+}
+
+void LineupPage::setHeroSkillClicks(int index, int clicks)
+{
+    if (m_loading || index < 0 || index >= m_lineup.size()) return;
+    auto &item = m_lineup[index];
+    if (item.type.trimmed().toUpper() != "HERO") return;
+    item.heroSkillClicks = qBound(1, clicks, 10);
+    saveToProfile();
+}
+
+void LineupPage::setHeroSkillDelaySeconds(int index, double seconds)
+{
+    if (m_loading || index < 0 || index >= m_lineup.size()) return;
+    auto &item = m_lineup[index];
+    if (item.type.trimmed().toUpper() != "HERO") return;
+    item.heroSkillDelaySeconds = qBound(0.0, seconds, 10.0);
     saveToProfile();
 }
 

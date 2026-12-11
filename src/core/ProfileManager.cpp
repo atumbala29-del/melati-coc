@@ -137,6 +137,8 @@ QJsonArray lineupToJson(const LineupData &lineup)
         json["type"] = item.type;
         json["qty"] = qMax(1, item.qty);
         json["hero_skill_after_spells"] = qMax(0, item.heroSkillAfterSpells);
+        json["hero_skill_clicks"] = qBound(1, item.heroSkillClicks, 10);
+        json["hero_skill_delay_seconds"] = qBound(0.0, item.heroSkillDelaySeconds, 10.0);
         json["spell_delay_seconds"] =
             qBound(0.0, item.spellDelaySeconds, 10.0);
         array.append(json);
@@ -179,6 +181,8 @@ LineupData lineupFromJson(const QJsonArray &array)
         item.qty = qMax(1, json.value("qty").toInt(1));
         item.heroSkillAfterSpells =
             qMax(0, json.value("hero_skill_after_spells").toInt(0));
+        item.heroSkillClicks = qBound(1, json.value("hero_skill_clicks").toInt(1), 10);
+        item.heroSkillDelaySeconds = qBound(0.0, json.value("hero_skill_delay_seconds").toDouble(0.5), 10.0);
 
         // v32: profile lama tanpa field ini tetap mewarisi tempo legacy 3.0s.
         const double loadedSpellDelay =

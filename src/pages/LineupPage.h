@@ -65,6 +65,9 @@ private:
         int spellCount
     );
 
+    void setHeroSkillClicks(int index, int clicks);
+    void setHeroSkillDelaySeconds(int index, double seconds);
+
     void setSpellDelaySeconds(
         int index,
         double seconds
