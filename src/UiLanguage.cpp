@@ -32,6 +32,9 @@ struct Translation
 };
 
 constexpr std::array kTranslations = {
+    Translation{"STATUS RUNTIME","RUNTIME STATUS"},
+    Translation{"Simpan otomatis aktif","AUTO-SAVE ON"},
+    Translation{"Sesi","Session"},
     Translation{"Kontrol Bot","Bot Control"},
     Translation{"Mode Serangan","Attack Mode"},
     Translation{"Setelah Rank","After Rank"},

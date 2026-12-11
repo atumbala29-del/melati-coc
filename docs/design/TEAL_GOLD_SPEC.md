@@ -1,6 +1,6 @@
 # Melati Teal Gold — approved reference preparation
 
-Status: staged resources and reusable primitives; **not an active redesign**. Reference is the user's approved teal/gold Dashboard mockup (1448 × 1086), not the other two concepts. Target visual similarity >=98% is an acceptance goal, not a measured result.
+Status: phase 1 native shell and Dashboard implemented; awaiting local build and screenshot comparison. Reference is the user's approved teal/gold Dashboard mockup (1448 × 1086), not the other two concepts. Target visual similarity >=98% is an acceptance goal, not a measured result.
 
 ## Geometry
 

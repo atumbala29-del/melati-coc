@@ -96,9 +96,14 @@ MainWindow::MainWindow(QWidget *parent)
         appIconPath = QStringLiteral("D:/Melati COC/logo.ico");
     if (!QIcon(appIconPath).isNull())
         setWindowIcon(QIcon(appIconPath));
-    // Compact desktop baseline: tabs and dense controls fit beside the emulator.
+    // Approved reference geometry; compact mode remains accessible by scrolling.
     resize(1024, 740);
     setMinimumSize(740, 520);
+    if (auto *screen = QGuiApplication::primaryScreen()) {
+        const QSize area=screen->availableGeometry().size();
+        resize(qMax(minimumWidth(),qMin(width(),area.width())),
+               qMax(minimumHeight(),qMin(height(),area.height()-36)));
+    }
     qApp->setPalette(Theme::palette());
     setStyleSheet(
         Theme::styleFor(
@@ -678,13 +683,17 @@ MainWindow::MainWindow(QWidget *parent)
     brand->addWidget(mark);
     auto *brandText = new QVBoxLayout;
     brandText->setSpacing(1);
-    brandText->addWidget(TealGold::label("MELATI  v1.0.0","TgBrand"));
+    auto *brandTitle=new QHBoxLayout;
+    brandTitle->setSpacing(3);
+    brandTitle->addWidget(TealGold::label("MELATI","TgBrand"),1);
+    brandTitle->addWidget(TealGold::label("v1.0.0","TgVersion"));
+    brandText->addLayout(brandTitle);
     brandText->addWidget(TealGold::label("CoC Automation Center","TgCaption"));
     brand->addLayout(brandText,1);
     side->addLayout(brand);
     auto *runtimeCard = TealGold::card();
     auto *runtimeLayout = static_cast<QVBoxLayout *>(runtimeCard->layout());
-    runtimeLayout->addWidget(TealGold::label("RUNTIME STATUS","TgCaption"));
+    runtimeLayout->addWidget(TealGold::label(QStringLiteral("STATUS RUNTIME"),"TgCaption"));
     auto *status = Studio::label(QStringLiteral("BERHENTI"),"StatusStopped");
     status->setProperty("runtimeStatus",true);
     status->setAlignment(Qt::AlignCenter);
@@ -963,6 +972,8 @@ QWidget *MainWindow::createCommandBar()
     profileCombo = new Studio::ComboBox;
     profileCombo->setObjectName("ProfileCombo");
     profileCombo->setMinimumWidth(0);
+    profileCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    profileCombo->setMinimumContentsLength(8);
     profileCombo->setToolTip(QStringLiteral("Pilih profil, lalu Muat."));
     profileLayout->addWidget(profileCombo);
     auto *load = TealGold::button(QStringLiteral("MUAT"),"neutral","load");
@@ -1004,7 +1015,7 @@ QWidget *MainWindow::createCommandBar()
     layout->addWidget(TealGold::label(QStringLiteral("BAHASA"),"TgCaption"));
     layout->addWidget(m_languageCombo);
     layout->addWidget(m_profileControls);
-    layout->addWidget(TealGold::label("AUTO-SAVE ON","TgCaption"));
+    layout->addWidget(TealGold::label(QStringLiteral("Simpan otomatis aktif"),"TgCaption"));
     connect(m_languageCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
         UiLanguage::setCurrent(index == 1 ? UiLanguage::Language::English : UiLanguage::Language::Indonesian);
         UiLanguage::apply(this);

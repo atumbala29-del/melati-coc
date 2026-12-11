@@ -1,6 +1,7 @@
 #pragma once
-// Presentation primitives for the future Teal Gold UI. Not activated by this commit.
+// Presentation primitives for the Teal Gold UI.
 #include <QAbstractButton>
+#include <QVariant>
 #include <QColor>
 #include <QFile>
 #include <QFrame>

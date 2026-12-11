@@ -162,6 +162,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     gameText->addWidget(Studio::label("Automation Control Center","DashboardSubtext",true));
     gameRow->addLayout(gameText,1);
     gameLayout->addStretch();gameLayout->addLayout(gameRow);gameLayout->addStretch();
+    game->setMinimumHeight(104);
     overview->addWidget(game,23);
     auto *edition=TealGold::card();
     auto *editionLayout=static_cast<QVBoxLayout *>(edition->layout());
@@ -171,7 +172,14 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     editionLayout->addWidget(Studio::label(QStringLiteral("Lokal · Tanpa server lisensi"),"DashboardSubtext",true));
 #else
     heading(editionLayout,QStringLiteral("Lisensi"),"license");
-    editionLayout->addWidget(Studio::label(QStringLiteral("Detail lisensi tersedia di bawah."),"DashboardSubtext",true));
+    m_licenseStatusLabel = Studio::label(QStringLiteral("UNLICENSED"),"LicenseStatusBadge");
+    m_licenseStatusLabel->setProperty("active",false);
+    editionLayout->addWidget(m_licenseStatusLabel);
+    m_licenseRemainingLabel=Studio::label(QStringLiteral("--:--:--"),"LicenseMetricValueStrong",true);
+    editionLayout->addWidget(m_licenseRemainingLabel);
+    auto *detail=Studio::action(QStringLiteral("Detail"),Studio::Down);
+    detail->setCheckable(true);
+    editionLayout->addWidget(detail);
 #endif
     editionLayout->addStretch();
     overview->addWidget(edition,27);
@@ -220,7 +228,14 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     auto *hero=makeCard("DashboardHero");
     auto *heroLayout=Studio::cardLayout(hero,11);
     auto *heroTop=new QHBoxLayout;
+    auto *playGlyph=new QLabel;
+    playGlyph->setPixmap(TealGold::icon("play").pixmap(18,18));
+    heroTop->addWidget(playGlyph);
     heroTop->addWidget(Studio::label(QStringLiteral("Kontrol Bot"),"DashboardSectionTitle"),1);
+    m_runtimeContextLabel=Studio::label(QString(),"DashboardSubtext",true);
+    m_runtimeContextLabel->setProperty("uiLiteral",true);
+    m_runtimeContextLabel->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+    heroTop->addWidget(m_runtimeContextLabel,2);
     m_runtimeStateBadge=Studio::label("SIAP","RuntimeStateBadge");
     m_runtimeStateBadge->setProperty("running",false);
     m_runtimeStateBadge->setAlignment(Qt::AlignCenter);
@@ -238,8 +253,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
         button->setMinimumWidth(0);actions->addWidget(button,1);
     }
     heroLayout->addLayout(actions);
-    m_runtimeContextLabel=Studio::label(QString(),"DashboardSubtext");
-    m_runtimeContextLabel->setParent(hero);m_runtimeContextLabel->hide();
+    hero->setMinimumHeight(96);
     pageLayout->addWidget(hero);
 
     m_sessionTimer = new QTimer(this);
@@ -250,18 +264,6 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     m_wallSaveRetryTimer->setInterval(5000);
     connect(m_wallSaveRetryTimer, &QTimer::timeout, this, &DashboardPage::flushPendingWallTotals);
 
-    const auto sectionHeader = [](QVBoxLayout *layout, const QString &number,
-                                   const QString &title, const QString &subtitle) {
-        auto *line = new QHBoxLayout;
-        auto *tag = Studio::label(number, "DashboardSectionNumber");
-        tag->setAlignment(Qt::AlignCenter);
-        tag->setFixedSize(20, 17);
-        line->addWidget(tag, 0, Qt::AlignVCenter);
-        auto *heading = Studio::label(title, "DashboardSectionTitle");
-        heading->setToolTip(subtitle);
-        line->addWidget(heading, 1);
-        layout->addLayout(line);
-    };
     const auto modeButton = [](const QString &name) {
         auto *button = new QPushButton(name);
         button->setObjectName("DashModeButton");
@@ -271,11 +273,15 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
         button->setMinimumWidth(0);
         return button;
     };
-    const auto option = [](const QString &name, const QString &hint, ToggleSwitch *&toggle) {
+    const auto option = [](const QString &name, const QString &hint, ToggleSwitch *&toggle,const QString &icon) {
         auto *row = makeCard("DashOptionRow");
         auto *layout = new QHBoxLayout(row);
-        layout->setContentsMargins(5, 2, 5, 2);
+        layout->setContentsMargins(3,5,3,5);
         layout->setSpacing(4);
+        auto *glyph=new QLabel;
+        glyph->setPixmap(TealGold::icon(icon).pixmap(15,15));
+        glyph->setFixedSize(15,15);
+        layout->addWidget(glyph);
         auto *text = Studio::label(name, "DashboardOptionLabel", true);
         text->setToolTip(hint);
         toggle = new ToggleSwitch;
@@ -313,7 +319,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     auto *rankLayout = new QHBoxLayout(m_rankSettingsCard);
     rankLayout->setContentsMargins(5, 3, 5, 3);
     rankLayout->setSpacing(3);
-    rankLayout->addWidget(Studio::label(QStringLiteral("Setelah Rank"),"DashboardOptionLabel"),1);
+    auto *afterLabel=Studio::label(QStringLiteral("Setelah Rank"),"DashboardOptionLabel");
+    afterLabel->setMinimumWidth(100);
+    rankLayout->addWidget(afterLabel,1);
     m_btnAfterFarm = makeModeButton(QStringLiteral("LANJUT FARM ONLY"), true);
     m_btnAfterUpgrade = makeModeButton(QStringLiteral("LANJUT FARM + UPGRADE"));
     m_btnAfterFarm->setObjectName("DashboardAfterFarm");
@@ -325,7 +333,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     afterRow->setSpacing(4);
     afterRow->addWidget(m_btnAfterFarm, 1);
     afterRow->addWidget(m_btnAfterUpgrade, 1);
-    rankLayout->addLayout(afterRow);
+    rankLayout->addLayout(afterRow,4);
 
 
     // The upgrade target settings are irrelevant in FARM ONLY.
@@ -343,13 +351,13 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     upgradeGrid->setColumnStretch(0, 1);
     upgradeGrid->setColumnStretch(1, 1);
     upgradeGrid->addWidget(option(QStringLiteral("Wall · Upgrade More"),
-        QStringLiteral("Add / Remove Wall, pembayaran Gold atau Elixir. Cek Builder dapat dimatikan di Tools > Automation > Workers."), m_wallEnabled), 0, 0);
+        QStringLiteral("Add / Remove Wall, pembayaran Gold atau Elixir. Cek Builder dapat dimatikan di Tools > Automation > Workers."), m_wallEnabled,"wall"), 0, 0);
     upgradeGrid->addWidget(option(QStringLiteral("Building"),
-        QStringLiteral("Upgrade Building ketika target yang cocok tersedia."), m_buildingEnabled), 0, 1);
+        QStringLiteral("Upgrade Building ketika target yang cocok tersedia."), m_buildingEnabled,"building"), 0, 1);
     upgradeGrid->addWidget(option(QStringLiteral("Hero"),
-        QStringLiteral("Upgrade Hero berdasarkan target yang dikonfigurasi."), m_heroEnabled), 1, 0);
+        QStringLiteral("Upgrade Hero berdasarkan target yang dikonfigurasi."), m_heroEnabled,"hero"), 1, 0);
     upgradeGrid->addWidget(option(QStringLiteral("Troops"),
-        QStringLiteral("Upgrade riset Troops menggunakan target dan worker riset."), m_troopsEnabled), 1, 1);
+        QStringLiteral("Upgrade riset Troops menggunakan target dan worker riset."), m_troopsEnabled,"troops"), 1, 1);
     m_wallEnabled->setObjectName("UpgradeWallToggle");
     m_buildingEnabled->setObjectName("UpgradeBuildingToggle");
     m_heroEnabled->setObjectName("UpgradeHeroToggle");
@@ -381,16 +389,19 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     advancedInner->setSpacing(3);
     auto *spellRow = new QHBoxLayout;
     spellRow->setSpacing(3);
-    spellRow->addWidget(Studio::label(QStringLiteral("Spell Drop"), "DashboardOptionLabel"));
+    auto *spellLabel=Studio::label(QStringLiteral("Spell Drop"),"DashboardOptionLabel");
+    spellLabel->setMinimumWidth(100);
+    spellRow->addWidget(spellLabel,1);
     m_btnSpellBaseCenter = makeModeButton(QStringLiteral("TENGAH BASE"), true);
     m_btnSpellCustomPoints = makeModeButton(QStringLiteral("TITIK KUSTOM"));
     auto *spellGroup = new QButtonGroup(this);
     spellGroup->addButton(m_btnSpellBaseCenter);
     spellGroup->addButton(m_btnSpellCustomPoints);
-    spellRow->addWidget(m_btnSpellBaseCenter, 1);
-    spellRow->addWidget(m_btnSpellCustomPoints, 1);
+    spellRow->addWidget(m_btnSpellBaseCenter,2);
+    spellRow->addWidget(m_btnSpellCustomPoints,2);
     modeLayout->addLayout(spellRow);
     modeLayout->addWidget(m_rankSettingsCard);
+    modeCard->setMinimumHeight(176);
     pageLayout->addWidget(modeCard);
     m_spellResolutionHint = Studio::label(QString(), "DashboardSectionSubtitle");
     m_spellResolutionHint->hide();
@@ -402,11 +413,11 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     advancedGrid->setColumnStretch(0, 1);
     advancedGrid->setColumnStretch(1, 1);
     advancedGrid->addWidget(option(QStringLiteral("Event setelah Home"),
-        QStringLiteral("Jalankan event yang diatur di Tools setelah kembali ke Home."), m_eventToggle), 0, 0);
+        QStringLiteral("Jalankan event yang diatur di Tools setelah kembali ke Home."), m_eventToggle,"event"), 0, 0);
     advancedGrid->addWidget(option(QStringLiteral("Popup Pertempuran"),
-        QStringLiteral("Aktifkan pemantauan popup saat battle."), m_battlePopupToggle), 0, 1);
+        QStringLiteral("Aktifkan pemantauan popup saat battle."), m_battlePopupToggle,"popup"), 0, 1);
     advancedGrid->addWidget(option(QStringLiteral("Ingat Posisi Window"),
-        QStringLiteral("Pertahankan ukuran dan posisi jendela saat dibuka lagi."), m_rememberWindowToggle), 1, 0);
+        QStringLiteral("Pertahankan ukuran dan posisi jendela saat dibuka lagi."), m_rememberWindowToggle,"position"), 1, 0);
     advancedInner->addLayout(advancedGrid);
     advancedLayout->addWidget(m_advancedPanel);
     m_advancedPanel->show();
@@ -416,6 +427,8 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
             ? QStringLiteral("PENGATURAN TAMBAHAN   ▴")
             : QStringLiteral("PENGATURAN TAMBAHAN   ▾")));
     });
+    m_upgradeCard->setMinimumHeight(140);
+    advancedCard->setMinimumHeight(140);
     lowerCards->addWidget(advancedCard,1);
     pageLayout->addLayout(lowerCards);
 
@@ -433,6 +446,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     auto *developerLayout = new QHBoxLayout(developerCard);
     developerLayout->setContentsMargins(11,8,11,8);
     developerLayout->setSpacing(4);
+    auto *footerGlyph=new QLabel;
+    footerGlyph->setPixmap(TealGold::icon("info").pixmap(15,15));
+    developerLayout->addWidget(footerGlyph);
     developerLayout->addWidget(Studio::label(QStringLiteral("DEVELOPER OFFLINE"), "DashboardFooterTitle"));
     developerLayout->addStretch();
     developerLayout->addWidget(Studio::label(QStringLiteral("LOCAL · NO LICENSE SERVER"),
@@ -441,20 +457,6 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
 #else
     auto *licenseCard = makeCard("LicenseStrip");
     auto *licenseOuter = Studio::cardLayout(licenseCard, 6);
-    auto *summary = new QHBoxLayout;
-    summary->setSpacing(8);
-    summary->addWidget(Studio::label(QStringLiteral("Lisensi"), "CardTitle"));
-    m_licenseStatusLabel = Studio::label(QStringLiteral("UNLICENSED"), "LicenseStatusBadge");
-    m_licenseStatusLabel->setProperty("active", false);
-    summary->addWidget(m_licenseStatusLabel);
-    summary->addStretch();
-    summary->addWidget(Studio::label(QStringLiteral("SISA DURASI"), "TinyCaption"));
-    m_licenseRemainingLabel = Studio::label(QStringLiteral("--:--:--"), "LicenseMetricValueStrong");
-    summary->addWidget(m_licenseRemainingLabel);
-    auto *detail = Studio::action(QStringLiteral("Detail"), Studio::Down);
-    detail->setCheckable(true);
-    summary->addWidget(detail);
-    licenseOuter->addLayout(summary);
     auto *expiry = new QHBoxLayout;
     expiry->setSpacing(8);
     expiry->addWidget(Studio::label(QStringLiteral("BERAKHIR"), "TinyCaption"));
@@ -474,9 +476,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
         label->setTextInteractionFlags(Qt::TextSelectableByMouse);
     grid->addWidget(m_licenseDeviceLabel, 1, 0);
     grid->addWidget(m_licenseVerifiedLabel, 1, 1);
-    licenseDetails->hide();
     licenseOuter->addWidget(licenseDetails);
-    connect(detail, &QPushButton::toggled, licenseDetails, &QWidget::setVisible);
+    licenseCard->hide();
+    connect(detail,&QPushButton::toggled,licenseCard,&QWidget::setVisible);
     pageLayout->addWidget(licenseCard);
 #endif
 
@@ -700,8 +702,6 @@ void DashboardPage::reloadFromProfile()
     );
 
     setProfileContext(m_profileManager->activeProfile(), m_profileManager->loadConfig());
-    if (m_runtimeContextLabel)
-        m_runtimeContextLabel->setText(UiLanguage::translate(QStringLiteral("Atur mode dan jalankan bot.")));
 
     refreshSpellDropMode();
     refreshBattlePopupWatcher();
@@ -712,6 +712,7 @@ void DashboardPage::setProfileContext(const QString &name, const ConfigData &con
     if (m_profileBadge) m_profileBadge->setText(name);
     if (m_targetLabel) m_targetLabel->setText(QStringLiteral("127.0.0.1:%1").arg(config.port));
     if (m_resolutionLabel) m_resolutionLabel->setText(config.resolution);
+    if (m_runtimeContextLabel) m_runtimeContextLabel->setText(QStringLiteral("%1  ·  ADB 127.0.0.1:%2  ·  %3").arg(name).arg(config.port).arg(config.resolution));
     loadWallTotal();
 }
 

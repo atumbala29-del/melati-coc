@@ -7,4 +7,4 @@ All runtime assets live in src/resources/themes/teal_gold and are isolated from 
 - tokens.json: reference dimensions, spacing, colors, typography and index map.
 - src/themes/TealGold.qss: scoped stylesheet; src/themes/TealGold.h: native reusable widgets, cached icon helper and toggle.
 - Original high-resolution generated sheets are not included; the three optimized crops and vector equivalents are the chosen runtime assets. No rasterized text. The illustrated crops are deliberately small for compact desktop use; higher DPI versions can be prepared later if screenshot comparison requires them.
-Resource prefix: :/themes/teal_gold/. Original :/ui resources remain intact. Current application does not load or activate these assets yet. No new dependencies or compilation was performed.
+Resource prefix: :/themes/teal_gold/. Original :/ui resources remain intact. The phase 1 shell and Dashboard now use these assets. No new dependencies or compilation was performed.

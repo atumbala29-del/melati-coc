@@ -1,5 +1,5 @@
 /* Opt-in only: scope new UI to TealGoldRoot. Existing Theme.h remains active. */
-QWidget#TealGoldRoot, QFrame#TgSidebar QWidget, QWidget#DashboardV2Content QWidget {
+QWidget#TealGoldRoot {
     font-family: "Segoe UI"; font-size: 12px; color: #EDF5F7;
 }
 QWidget#TealGoldRoot { background: #0B1D24; }
@@ -88,3 +88,15 @@ QLabel#DashboardOptionLabel:disabled { color:#81959C; }
 QPushButton#DashDisclosure { font-size:13px; min-height:26px; max-height:28px; text-align:left; }
 QLabel#DashboardFooterTitle { font-size:11px; color:#70E9DE; }
 QLabel#DashboardFooterValue { font-size:10px; color:#B7C9CD; }
+
+QLabel#TgVersion { font-size:9px; color:#B7C9CD; border:1px solid #31565E; border-radius:5px; padding:2px 3px; }
+QFrame#DesktopCommandBar QComboBox { font-size:11px; min-height:20px; }
+QLabel#RuntimeStateBadge { font-size:10px; border-radius:8px; padding:3px 7px; background:#243A41; border:1px solid #52676D; color:#B7C9CD; }
+QLabel#RuntimeStateBadge[running="true"] { background:#103A3C; border-color:#00CDBB; color:#70E9DE; }
+QPushButton#DashStartButton:pressed { background:#B88A2F; }
+QPushButton#DashStopButton:pressed { background:#412128; }
+QPushButton#DashAttackButton:pressed { background:#0A252A; }
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton:disabled,QFrame#DesktopCommandBar QPushButton#LoadSelectedProfileButton:disabled,QFrame#DesktopCommandBar QPushButton#TgButton:disabled { color:#71858C; background:#243A41; border-color:#344B52; }
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton:hover:enabled { background:#6A552B; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:hover:enabled,QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:hover:enabled,QWidget#DashboardV2Content QPushButton#DashboardModeRank:hover:enabled,QWidget#DashboardV2Content QPushButton#DashboardAfterFarm:hover:enabled,QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade:hover:enabled,QWidget#DashboardV2Content QPushButton#PillButton:hover:enabled { border-color:#70E9DE; }
+QWidget#DashboardV2Content QPushButton:focus,QFrame#TgSidebar QPushButton:focus,QToolButton#DesktopNavButton:focus { border-color:#F8DB83; }
