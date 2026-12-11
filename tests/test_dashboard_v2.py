@@ -17,9 +17,9 @@ for part in ('DashboardUpgradeTargetsCard','DashboardRankContinuation',
 for key in ('upgradeWall','upgradeBuilding','upgradeHero','upgradeTroops',
             'eventAfterReturnHome','rankCompletedNextMode','spellDropMode'):
     assert key in dashboard and key in profile, f'legacy profile setting lost: {key}'
-assert 'm_upgradeCard->setVisible(showUpgradeTargets)' in dashboard
+assert 'm_upgradeCard->setEnabled(showUpgradeTargets)' in dashboard
 assert 'const bool showUpgradeTargets = upgradeMode || (rankMode && m_btnAfterUpgrade->isChecked())' in dashboard
-assert 'm_rankSettingsCard->setVisible(rankMode)' in dashboard
+assert 'm_rankSettingsCard->setVisible(true)' in dashboard
 assert 'button->setEnabled(!running)' in dashboard
 assert 'm_advancedPanel->setVisible(opened)' in dashboard
 assert 'm_totalWalls' in dashboard and 'm_sessionWallCount->setText(QString::number(m_totalWalls));' in dashboard

@@ -20,5 +20,5 @@ for name in a['icons']:
 for name in ('branding/mark.png','backgrounds/castle.png','dashboard/townhall.png'):
     assert aliases[name].read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
 assert 'TealGold' not in (src/'main.cpp').read_text(encoding='utf-8')
-assert 'TealGold' not in (src/'MainWindow.cpp').read_text(encoding='utf-8')
-print('PASS: staged resource files, icon atlas geometry, SVG source, no active UI change')
+assert 'TealGold::stylesheet()' in (src/'MainWindow.cpp').read_text(encoding='utf-8')
+print('PASS: staged resource files, icon atlas geometry, SVG source, active native shell')

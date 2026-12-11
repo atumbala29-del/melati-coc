@@ -1,6 +1,8 @@
 #include "MainWindow.h"
 
 #include "Theme.h"
+#include "themes/TealGold.h"
+#include <QScrollArea>
 #include "UiLanguage.h"
 #include "widgets/Studio.h"
 #include <QMenu>
@@ -95,8 +97,8 @@ MainWindow::MainWindow(QWidget *parent)
     if (!QIcon(appIconPath).isNull())
         setWindowIcon(QIcon(appIconPath));
     // Compact desktop baseline: tabs and dense controls fit beside the emulator.
-    resize(740, 520);
-    setMinimumSize(720, 520);
+    resize(1024, 740);
+    setMinimumSize(740, 520);
     qApp->setPalette(Theme::palette());
     setStyleSheet(
         Theme::styleFor(
@@ -179,6 +181,7 @@ MainWindow::MainWindow(QWidget *parent)
 #endif
 
     auto *central = new QWidget(this);
+    central->setObjectName("TealGoldRoot");
     setCentralWidget(central);
 
     auto *rootLayout = new QVBoxLayout(central);
@@ -658,19 +661,48 @@ MainWindow::MainWindow(QWidget *parent)
         }
     );
 
-    auto *workspace = new QWidget;
-    auto *workspaceLayout = new QVBoxLayout(workspace);
-    workspaceLayout->setContentsMargins(0, 0, 0, 0);
-    workspaceLayout->setSpacing(0);
-    workspaceLayout->addWidget(m_commandBar);
-    workspaceLayout->addWidget(m_navigationBar);
-    workspaceLayout->addWidget(contentFrame, 1);
-    bodyLayout->addWidget(workspace, 1);
-    rootLayout->addWidget(body, 1);
+    auto *sidebarScroll = new QScrollArea;
+    sidebarScroll->setObjectName("TgSidebarScroll");
+    sidebarScroll->setWidgetResizable(true);
+    sidebarScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    sidebarScroll->setFrameShape(QFrame::NoFrame);
+    sidebarScroll->setFixedWidth(190);
+    auto *sidebar = new QFrame;
+    sidebar->setObjectName("TgSidebar");
+    auto *side = new QVBoxLayout(sidebar);
+    side->setContentsMargins(9,12,9,8);
+    side->setSpacing(9);
+    auto *brand = new QHBoxLayout;
+    auto *mark = new QLabel;
+    mark->setPixmap(QPixmap(":/themes/teal_gold/branding/mark.png").scaled(34,39,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    brand->addWidget(mark);
+    auto *brandText = new QVBoxLayout;
+    brandText->setSpacing(1);
+    brandText->addWidget(TealGold::label("MELATI  v1.0.0","TgBrand"));
+    brandText->addWidget(TealGold::label("CoC Automation Center","TgCaption"));
+    brand->addLayout(brandText,1);
+    side->addLayout(brand);
+    auto *runtimeCard = TealGold::card();
+    auto *runtimeLayout = static_cast<QVBoxLayout *>(runtimeCard->layout());
+    runtimeLayout->addWidget(TealGold::label("RUNTIME STATUS","TgCaption"));
     auto *status = Studio::label(QStringLiteral("BERHENTI"),"StatusStopped");
     status->setProperty("runtimeStatus",true);
+    status->setAlignment(Qt::AlignCenter);
+    status->setWordWrap(true);
+    runtimeLayout->addWidget(status);
+    side->addWidget(runtimeCard);
+    side->addWidget(m_navigationBar);
+    side->addStretch(1);
+    auto *castle = new QLabel;
+    castle->setPixmap(QPixmap(":/themes/teal_gold/backgrounds/castle.png"));
+    castle->setAlignment(Qt::AlignCenter);
+    side->addWidget(castle);
+    side->addWidget(m_commandBar);
+    sidebarScroll->setWidget(sidebar);
+    bodyLayout->addWidget(sidebarScroll);
+    bodyLayout->addWidget(contentFrame,1);
+    rootLayout->addWidget(body,1);
     statusBar()->setFixedHeight(22);
-    statusBar()->addWidget(status);
     statusBar()->addWidget(Studio::label(QStringLiteral("AKTIF"), "TinyCaption"));
     m_activeProfileName = new QLineEdit;
     m_activeProfileName->setObjectName("ActiveProfileName");
@@ -893,25 +925,25 @@ QWidget *MainWindow::createNavigationBar()
 {
     auto *bar=new QFrame;
     bar->setObjectName("DesktopNavigation");
-    bar->setFixedHeight(34);
-    auto *layout=new QHBoxLayout(bar);
-    layout->setContentsMargins(8,0,8,0);layout->setSpacing(2);
+    auto *layout=new QVBoxLayout(bar);
+    layout->setContentsMargins(0,0,0,0);layout->setSpacing(3);
     m_navigationGroup=new QButtonGroup(this);
     m_navigationGroup->setExclusive(true);
     const QStringList names={"Dashboard","Pengaturan","Lineup","Tools","Log","Instances"};
-    const Studio::Icon icons[]={Studio::Overview,Studio::Settings,Studio::Army,Studio::Library,Studio::Log,Studio::Overview};
+    const QStringList icons={"dashboard","settings","lineup","tools","log","instances"};
     for(int i=0;i<names.size();++i) {
         auto *button=new QToolButton;
         button->setObjectName("DesktopNavButton");
         button->setText(names[i]);button->setToolTip(names[i]);button->setAccessibleName(names[i]);
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        button->setIcon(Studio::icon(icons[i]));button->setIconSize(QSize(15,15));
+        button->setIcon(TealGold::icon(icons[i],QColor("#EDF5F7")));button->setIconSize(QSize(17,17));
+        button->setFixedHeight(34);
         button->setCheckable(true);button->setChecked(i==0);
         button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         button->setCursor(Qt::PointingHandCursor);
         m_navigationGroup->addButton(button,i);
         connect(button,&QToolButton::clicked,this,[this,i](){setCurrentPage(i);});
-        layout->addWidget(button,1);
+        layout->addWidget(button);
     }
     return bar;
 }
@@ -920,51 +952,45 @@ QWidget *MainWindow::createCommandBar()
 {
     auto *topBar = new QFrame;
     topBar->setObjectName("DesktopCommandBar");
-    topBar->setFixedHeight(36);
-    auto *layout = new QHBoxLayout(topBar);
-    layout->setContentsMargins(8,3,8,3);
+    auto *layout = new QVBoxLayout(topBar);
+    layout->setContentsMargins(9,8,9,8);
     layout->setSpacing(6);
     m_profileControls = new QWidget;
-    auto *profileLayout = new QHBoxLayout(m_profileControls);
+    auto *profileLayout = new QVBoxLayout(m_profileControls);
     profileLayout->setContentsMargins(0,0,0,0);
     profileLayout->setSpacing(3);
     profileLayout->addWidget(Studio::label(QStringLiteral("PROFIL"), "ModernTopFieldCaption"));
     profileCombo = new Studio::ComboBox;
     profileCombo->setObjectName("ProfileCombo");
-    profileCombo->setFixedWidth(150);
+    profileCombo->setMinimumWidth(0);
     profileCombo->setToolTip(QStringLiteral("Pilih profil, lalu Muat."));
     profileLayout->addWidget(profileCombo);
-    auto *load = Studio::action(QStringLiteral("MUAT"),Studio::Folder);
-    auto *save = Studio::action(QStringLiteral("SIMPAN"),Studio::Save);
-    connect(load, &QPushButton::clicked, this, &MainWindow::loadSelectedProfile);
-    connect(save, &QPushButton::clicked, this, &MainWindow::saveSelectedProfile);
-    profileLayout->addWidget(load);
-    profileLayout->addWidget(save);
-    auto *more = new QToolButton;
-    more->setObjectName("ProfileMenuButton");
-    more->setIcon(Studio::icon(Studio::More));
-    more->setAccessibleName(QStringLiteral("Kelola profil"));
-    more->setToolTip(QStringLiteral("Kelola profil"));
-    more->setPopupMode(QToolButton::InstantPopup);
-    auto *menu = new QMenu(more);
-    auto *newAction = menu->addAction(Studio::icon(Studio::Plus), UiLanguage::translate(QStringLiteral("Profil baru")));
-    auto *deleteAction = menu->addAction(Studio::icon(Studio::Trash), UiLanguage::translate(QStringLiteral("Hapus profil")));
-    connect(menu, &QMenu::aboutToShow, this, [newAction, deleteAction]() {
-        newAction->setText(UiLanguage::translate(QStringLiteral("Profil baru")));
-        deleteAction->setText(UiLanguage::translate(QStringLiteral("Hapus profil")));
-    });
-    connect(newAction, &QAction::triggered, this, &MainWindow::createNewProfile);
-    connect(deleteAction, &QAction::triggered, this, &MainWindow::deleteSelectedProfile);
-    more->setMenu(menu);
-    profileLayout->addWidget(more);
-    layout->addWidget(m_profileControls);
-    m_profileSelectionHint = Studio::label(QString(), "ProfilePendingBadge");
-    m_profileSelectionHint->setProperty("uiLiteral", true);
-    layout->addWidget(m_profileSelectionHint);
-    layout->addStretch();
+    auto *load = TealGold::button(QStringLiteral("MUAT"),"neutral","load");
+    auto *save = TealGold::button(QStringLiteral("SIMPAN"),"gold","save");
+    auto *newButton = TealGold::button(QStringLiteral("BARU"),"neutral","add");
+    auto *deleteButton = TealGold::button(QStringLiteral("HAPUS"),"danger","delete");
+    for (auto *button : {load,save,newButton,deleteButton}) {
+        button->setMinimumHeight(25);
+        button->setMaximumHeight(27);
+        button->setMinimumWidth(0);
+        button->setIconSize(QSize(13,13));
+    }
+    auto *grid = new QGridLayout;
+    grid->setSpacing(4);
+    grid->addWidget(load,0,0); grid->addWidget(save,0,1);
+    grid->addWidget(newButton,1,0); grid->addWidget(deleteButton,1,1);
+    grid->setColumnStretch(0,1); grid->setColumnStretch(1,1);
+    connect(load,&QPushButton::clicked,this,&MainWindow::loadSelectedProfile);
+    connect(save,&QPushButton::clicked,this,&MainWindow::saveSelectedProfile);
+    connect(newButton,&QPushButton::clicked,this,&MainWindow::createNewProfile);
+    connect(deleteButton,&QPushButton::clicked,this,&MainWindow::deleteSelectedProfile);
+    profileLayout->addLayout(grid);
+    m_profileSelectionHint = Studio::label(QString(),"ProfilePendingBadge",true);
+    m_profileSelectionHint->setProperty("uiLiteral",true);
+    profileLayout->addWidget(m_profileSelectionHint);
     save->setObjectName("SaveActiveProfileButton");
-    save->setToolTip(QStringLiteral("Simpan profil aktif."));
     load->setObjectName("LoadSelectedProfileButton");
+    save->setToolTip(QStringLiteral("Simpan profil aktif."));
     connect(profileCombo, qOverload<int>(&QComboBox::currentIndexChanged), this,
         [this]() { updateProfileState(); });
 
@@ -972,10 +998,13 @@ QWidget *MainWindow::createCommandBar()
     m_languageCombo->setObjectName("LanguageCombo");
     m_languageCombo->addItem(QStringLiteral("Indonesia"), QStringLiteral("id"));
     m_languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    m_languageCombo->setFixedWidth(110);
+    m_languageCombo->setMinimumWidth(0);
     m_languageCombo->setAccessibleName(QStringLiteral("BAHASA"));
     m_languageCombo->setCurrentIndex(UiLanguage::isEnglish() ? 1 : 0);
+    layout->addWidget(TealGold::label(QStringLiteral("BAHASA"),"TgCaption"));
     layout->addWidget(m_languageCombo);
+    layout->addWidget(m_profileControls);
+    layout->addWidget(TealGold::label("AUTO-SAVE ON","TgCaption"));
     connect(m_languageCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
         UiLanguage::setCurrent(index == 1 ? UiLanguage::Language::English : UiLanguage::Language::Indonesian);
         UiLanguage::apply(this);
@@ -1003,7 +1032,15 @@ void MainWindow::setCurrentPage(int pageIndex)
 void MainWindow::applySkin(bool, bool)
 {
     // The compact desktop shell applies to older skin preferences as well.
-    setStyleSheet(Theme::styleFor(true));
+    QString style=Theme::styleFor(true);
+    style.replace("#0B1521","#0B1D24",Qt::CaseInsensitive);
+    style.replace("#101E2D","#0D232A",Qt::CaseInsensitive);
+    style.replace("#112232","#122B33",Qt::CaseInsensitive);
+    style.replace("#152638","#132E36",Qt::CaseInsensitive);
+    style.replace("#30465B","#31565E",Qt::CaseInsensitive);
+    style.replace("#253A4D","#21434A",Qt::CaseInsensitive);
+    style.replace("#D9B765","#E5B94F",Qt::CaseInsensitive);
+    setStyleSheet(style+TealGold::stylesheet());
     setCurrentPage(pages ? pages->currentIndex() : 0);
 }
 

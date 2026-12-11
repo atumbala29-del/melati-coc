@@ -15,7 +15,7 @@ ToggleSwitch::ToggleSwitch(QWidget *parent)
 
 QSize ToggleSwitch::sizeHint() const
 {
-    return QSize(29, 16);
+    return QSize(32, 18);
 }
 
 QSize ToggleSwitch::minimumSizeHint() const
@@ -33,13 +33,13 @@ void ToggleSwitch::paintEvent(QPaintEvent *event)
     const QRectF trackRect(1.0, 2.0, width() - 2.0, height() - 4.0);
     // Green indicates enabled state; amber identifies primary actions.
     const QColor trackColor = isChecked()
-        ? QColor(QStringLiteral("#16995F"))
-        : QColor(QStringLiteral("#263749"));
+        ? QColor(QStringLiteral("#009F91"))
+        : QColor(QStringLiteral("#344D55"));
     const QColor borderColor = hasFocus()
         ? QColor(QStringLiteral("#D9B765"))
         : (
             isChecked()
-                ? QColor(QStringLiteral("#128469"))
+                ? QColor(QStringLiteral("#00CDBB"))
                 : QColor(QStringLiteral("#4A5D70"))
         );
 

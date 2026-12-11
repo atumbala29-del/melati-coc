@@ -1,5 +1,5 @@
 /* Opt-in only: scope new UI to TealGoldRoot. Existing Theme.h remains active. */
-QWidget#TealGoldRoot, QWidget#TealGoldRoot QWidget {
+QWidget#TealGoldRoot, QFrame#TgSidebar QWidget, QWidget#DashboardV2Content QWidget {
     font-family: "Segoe UI"; font-size: 12px; color: #EDF5F7;
 }
 QWidget#TealGoldRoot { background: #0B1D24; }
@@ -47,3 +47,44 @@ QWidget#TealGoldRoot QScrollBar:horizontal { height: 9px; background: #0B1D24; m
 QWidget#TealGoldRoot QScrollBar::handle { background: #3B5C64; border-radius: 4px; min-height: 20px; min-width: 20px; }
 QWidget#TealGoldRoot QScrollBar::add-line, QWidget#TealGoldRoot QScrollBar::sub-line { width: 0; height: 0; }
 QWidget#TealGoldRoot QScrollBar::add-page, QWidget#TealGoldRoot QScrollBar::sub-page { background: none; }
+
+QFrame#ContentArea,QWidget#AppBody,QWidget#DashboardV2Content,QScrollArea#TgSidebarScroll { background:#0B1D24; border:none; }
+QFrame#DesktopNavigation { background:transparent; border:none; }
+QFrame#DesktopCommandBar { background:#102830; border:1px solid #31565E; border-radius:8px; }
+QLabel#TgBrand { font-size:14px; font-weight:700; }
+QFrame#TgHeadingAccent { background:#F1CA68; border:none; border-radius:2px; }
+QFrame#TgProfilePill { background:#0D232A; border:1px solid #E5B94F; border-radius:9px; }
+QFrame#TgProfilePill QLabel { color:#F8DB83; }
+QToolButton#DesktopNavButton { background:transparent; border:1px solid transparent; border-radius:6px; color:#EDF5F7; text-align:left; padding:4px 12px; font-size:12px; }
+QToolButton#DesktopNavButton:hover { background:#17363E; }
+QToolButton#DesktopNavButton:checked { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #4C4428,stop:1 #233B36); color:#FFF4CB; border:1px solid #A98A47; border-left:2px solid #F8DB83; }
+QFrame#TgSidebar QLabel#StatusReady,QFrame#TgSidebar QLabel#StatusStopped { border-radius:11px; padding:5px; font-size:11px; font-weight:700; }
+QFrame#TgSidebar QLabel#StatusReady { color:#70E9DE; background:#103A3C; border:1px solid #00A99A; }
+QFrame#TgSidebar QLabel#StatusStopped { color:#B7C9CD; background:#20343B; border:1px solid #52676D; }
+QFrame#DesktopCommandBar QPushButton { padding:2px; font-size:10px; }
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton { color:#F8DB83; background:#4C4328; border:1px solid #E5B94F; border-radius:5px; }
+QFrame#DesktopCommandBar QPushButton:disabled { color:#71858C; background:#243A41; border-color:#344B52; }
+QLabel#DashboardHeading { font-size:23px; font-weight:700; }
+QLabel#DashboardSubtext { font-size:11px; color:#B7C9CD; }
+QFrame#DashboardHero,QFrame#DashboardContext,QFrame#DashboardSectionCard,QFrame#DashboardUpgradeTargetsCard,QFrame#DashboardFooterStrip { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #142D35,stop:1 #0F252D); border:1px solid #31565E; border-radius:8px; }
+QLabel#DashboardSectionTitle { font-size:14px; font-weight:600; }
+QLabel#DashboardSectionSubtitle,QLabel#DashboardInlineNote,QLabel#DashboardContextKey,QLabel#DashboardStatCaption { font-size:10px; color:#B7C9CD; }
+QLabel#DashboardContextValue,QLabel#SessionDuration,QLabel#SessionAttackCount,QLabel#SessionWallCount,QLabel#SessionRecoveryCount { font-size:11px; font-weight:600; color:#EDF5F7; }
+QPushButton#DashStartButton,QPushButton#DashStopButton,QPushButton#DashAttackButton { min-height:36px; max-height:42px; border-radius:8px; padding:2px 8px; font-size:13px; font-weight:700; }
+QPushButton#DashStartButton { color:#261D09; border:1px solid #F8DB83; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #F6D881,stop:1 #C69736); }
+QPushButton#DashStartButton:hover { background:#F4D379; }
+QPushButton#DashStopButton { color:#FFB1AF; border:1px solid #E65C65; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #502C32,stop:1 #2A2025); }
+QPushButton#DashStopButton:hover { background:#71343D; }
+QPushButton#DashAttackButton { color:#EDF5F7; border:1px solid #00CDBB; background:#103238; }
+QPushButton#DashAttackButton:hover { background:#154B4D; }
+QPushButton#DashStartButton:disabled,QPushButton#DashStopButton:disabled,QPushButton#DashAttackButton:disabled { color:#81959C; background:#20343B; border-color:#45636B; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm,QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly,QWidget#DashboardV2Content QPushButton#DashboardModeRank,QWidget#DashboardV2Content QPushButton#DashboardAfterFarm,QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade,QWidget#DashboardV2Content QPushButton#PillButton { min-height:28px; max-height:35px; border-radius:7px; border:1px solid #45636B; background:#162F37; color:#EDF5F7; padding:2px 6px; font-size:11px; font-weight:600; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:checked,QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:checked,QWidget#DashboardV2Content QPushButton#DashboardModeRank:checked,QWidget#DashboardV2Content QPushButton#DashboardAfterFarm:checked,QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade:checked,QWidget#DashboardV2Content QPushButton#PillButton:checked { border:1px solid #00E6CF; color:#EDF5F7; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #087B73,stop:1 #083D3D); }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:disabled,QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:disabled,QWidget#DashboardV2Content QPushButton#DashboardModeRank:disabled,QWidget#DashboardV2Content QPushButton#DashboardAfterFarm:disabled,QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade:disabled,QWidget#DashboardV2Content QPushButton#PillButton:disabled { color:#81959C; background:#20343B; border-color:#45636B; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:checked:disabled,QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:checked:disabled,QWidget#DashboardV2Content QPushButton#DashboardModeRank:checked:disabled,QWidget#DashboardV2Content QPushButton#DashboardAfterFarm:checked:disabled,QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade:checked:disabled,QWidget#DashboardV2Content QPushButton#PillButton:checked:disabled { color:#C1D8D8; background:#174344; border-color:#408C87; }
+QFrame#DashboardRankContinuation,QFrame#DashOptionRow { background:transparent; border:none; border-top:1px solid #31565E; border-radius:0; }
+QLabel#DashboardOptionLabel { font-size:11px; color:#EDF5F7; }
+QLabel#DashboardOptionLabel:disabled { color:#81959C; }
+QPushButton#DashDisclosure { font-size:13px; min-height:26px; max-height:28px; text-align:left; }
+QLabel#DashboardFooterTitle { font-size:11px; color:#70E9DE; }
+QLabel#DashboardFooterValue { font-size:10px; color:#B7C9CD; }

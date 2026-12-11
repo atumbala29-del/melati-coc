@@ -32,6 +32,12 @@ struct Translation
 };
 
 constexpr std::array kTranslations = {
+    Translation{"Kontrol Bot","Bot Control"},
+    Translation{"Mode Serangan","Attack Mode"},
+    Translation{"Setelah Rank","After Rank"},
+    Translation{"Edisi","Edition"},
+    Translation{"Lokal · Tanpa server lisensi","Local · No license server"},
+    Translation{"Kontrol bot, mode serangan, upgrade, dan otomasi.","Control your bot, manage attack modes, upgrades, and automation."},
     Translation{"GLOBAL · Berlaku untuk semua profil. Tekan Simpan untuk menerapkan.", "GLOBAL · Applies to all profiles. Press Save to apply."},
     Translation{"Area angka tersimpan global untuk semua profil.", "Counter area saved globally for all profiles."},
     Translation{"Area manual global tersimpan. Tekan Simpan untuk menerapkan.", "Global manual area saved. Press Save to apply."},

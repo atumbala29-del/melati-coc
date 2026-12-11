@@ -1,5 +1,6 @@
 #include "DashboardPage.h"
 #include "../widgets/Studio.h"
+#include "../themes/TealGold.h"
 #include "../widgets/ToggleSwitch.h"
 #include "../core/AssetLibrary.h"
 #include "../core/CustomFlowStore.h"
@@ -114,100 +115,131 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     scrollArea->setObjectName("DashboardScroll");
     scrollArea->setWidgetResizable(true);
     scrollArea->setFrameShape(QFrame::NoFrame);
-    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     auto *content = new QWidget;
     content->setObjectName("DashboardV2Content");
     auto *pageLayout = new QVBoxLayout(content);
-    pageLayout->setContentsMargins(6, 4, 6, 5);
-    pageLayout->setSpacing(3);
+    pageLayout->setContentsMargins(13,12,12,10);
+    pageLayout->setSpacing(10);
 
-    // Status, runtime details and key numbers always remain at the top.
-    auto *hero = makeCard("DashboardHero");
-    auto *heroLayout = Studio::cardLayout(hero, 5);
-    heroLayout->setSpacing(2);
-    auto *heroTop = new QHBoxLayout;
-    auto *heroNames = new QVBoxLayout;
-    heroNames->setSpacing(0);
-    heroNames->addWidget(Studio::label(QStringLiteral("Dashboard 2.0"), "DashboardHeading"));
-    heroTop->addLayout(heroNames, 1);
-    m_runtimeStateBadge = Studio::label(QStringLiteral("SIAP"), "RuntimeStateBadge");
-    m_runtimeStateBadge->setProperty("running", false);
-    m_runtimeStateBadge->setAlignment(Qt::AlignCenter);
-    heroTop->addWidget(m_runtimeStateBadge, 0, Qt::AlignTop);
-    heroLayout->addLayout(heroTop);
-
-    auto *contextCard = makeCard("DashboardContext");
-    auto *contextRow = new QHBoxLayout(contextCard);
-    contextRow->setContentsMargins(5, 1, 5, 1);
-    contextRow->setSpacing(3);
-    m_profileBadge = Studio::label(QString(), "DashboardContextValue");
-    m_targetLabel = Studio::label(QString(), "DashboardContextValue");
-    m_resolutionLabel = Studio::label(QString(), "DashboardContextValue");
-    for (QLabel *value : {m_profileBadge, m_targetLabel, m_resolutionLabel}) {
-        value->setProperty("uiLiteral", true);
-        value->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        value->setMinimumWidth(0);
-    }
-    contextRow->addWidget(Studio::label(QStringLiteral("PROFIL"), "DashboardContextKey"));
-    contextRow->addWidget(m_profileBadge, 0);
-    contextRow->addSpacing(5);
-    contextRow->addWidget(Studio::label(QStringLiteral("ADB"), "DashboardContextKey"));
-    contextRow->addWidget(m_targetLabel, 1);
-    contextRow->addSpacing(5);
-    contextRow->addWidget(m_resolutionLabel);
-    heroLayout->addWidget(contextCard);
-
-    auto *statGrid = new QGridLayout;
-    statGrid->setContentsMargins(0, 0, 0, 0);
-    statGrid->setHorizontalSpacing(3);
-    for (int i = 0; i < 4; ++i) statGrid->setColumnStretch(i, 1);
-    const auto addStatistic = [statGrid](int column, const QString &name, const QString &initial,
-                                          const char *valueObjectName, QLabel *&value) {
-        auto *tile = makeCard("DashboardStatTile");
-        auto *tileLayout = new QVBoxLayout(tile);
-        tileLayout->setContentsMargins(5, 2, 5, 2);
-        tileLayout->setSpacing(0);
-        tileLayout->addWidget(Studio::label(name, "DashboardStatCaption"));
-        value = Studio::label(initial, valueObjectName);
-        value->setProperty("uiLiteral", true);
-        value->setMinimumWidth(0);
-        tileLayout->addWidget(value);
-        statGrid->addWidget(tile, 0, column);
+    const auto heading = [](QVBoxLayout *layout,const QString &text,const QString &icon) {
+        auto *row=new QHBoxLayout;
+        auto *glyph=new QLabel;
+        glyph->setPixmap(TealGold::icon(icon).pixmap(18,18));
+        glyph->setFixedSize(18,18);
+        row->addWidget(glyph);
+        row->addWidget(Studio::label(text,"DashboardSectionTitle"),1);
+        layout->addLayout(row);
     };
-    addStatistic(0, QStringLiteral("DURASI"), QStringLiteral("00:00:00"),
-                 "SessionDuration", m_sessionDuration);
-    addStatistic(1, QStringLiteral("ATTACK"), QStringLiteral("0"),
-                 "SessionAttackCount", m_sessionAttackCount);
-    addStatistic(2, QStringLiteral("WALL TOTAL"), QStringLiteral("0"),
-                 "SessionWallCount", m_sessionWallCount);
-    addStatistic(3, QStringLiteral("RECOVERY"), QStringLiteral("0"),
-                 "SessionRecoveryCount", m_sessionRecoveryCount);
-    heroLayout->addLayout(statGrid);
-    m_sessionTitle = Studio::label(QStringLiteral("SESI"), "DashboardSessionFootnote");
-    m_sessionTitle->setProperty("uiLiteral", true);
-    // Preserve runtime session-label state without allocating a separate dashboard row.
-    m_sessionTitle->setParent(hero);
-    m_sessionTitle->hide();
+    auto *header=new QHBoxLayout;
+    auto *accent=new QFrame;
+    accent->setObjectName("TgHeadingAccent");
+    accent->setFixedSize(4,20);
+    header->addWidget(accent,0,Qt::AlignTop);
+    auto *names=new QVBoxLayout;
+    names->addWidget(Studio::label("Dashboard","DashboardHeading"));
+    names->addWidget(Studio::label(QStringLiteral("Kontrol bot, mode serangan, upgrade, dan otomasi."),"DashboardSubtext",true));
+    header->addLayout(names,1);
+    auto *profilePill=makeCard("TgProfilePill");
+    auto *profileRow=new QHBoxLayout(profilePill);
+    profileRow->setContentsMargins(9,4,9,4);
+    profileRow->addWidget(Studio::label("PROFIL","DashboardContextKey"));
+    m_profileBadge=Studio::label(QString(),"DashboardContextValue");
+    m_profileBadge->setProperty("uiLiteral",true);
+    profileRow->addWidget(m_profileBadge);
+    header->addWidget(profilePill,0,Qt::AlignTop);
+    pageLayout->addLayout(header);
+    auto *overview=new QHBoxLayout;
+    overview->setSpacing(9);
+    auto *game=TealGold::card();
+    auto *gameLayout=static_cast<QVBoxLayout *>(game->layout());
+    auto *gameRow=new QHBoxLayout;
+    auto *townhall=new QLabel;
+    townhall->setPixmap(QPixmap(":/themes/teal_gold/dashboard/townhall.png").scaled(54,58,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    gameRow->addWidget(townhall);
+    auto *gameText=new QVBoxLayout;
+    gameText->addWidget(Studio::label("Clash of Clans","DashboardSectionTitle",true));
+    gameText->addWidget(Studio::label("Automation Control Center","DashboardSubtext",true));
+    gameRow->addLayout(gameText,1);
+    gameLayout->addStretch();gameLayout->addLayout(gameRow);gameLayout->addStretch();
+    overview->addWidget(game,23);
+    auto *edition=TealGold::card();
+    auto *editionLayout=static_cast<QVBoxLayout *>(edition->layout());
+#ifdef MELATI_DEVELOPER_OFFLINE
+    heading(editionLayout,QStringLiteral("Edisi"),"license");
+    editionLayout->addWidget(Studio::label("Developer Offline","DashboardSectionTitle",true));
+    editionLayout->addWidget(Studio::label(QStringLiteral("Lokal · Tanpa server lisensi"),"DashboardSubtext",true));
+#else
+    heading(editionLayout,QStringLiteral("Lisensi"),"license");
+    editionLayout->addWidget(Studio::label(QStringLiteral("Detail lisensi tersedia di bawah."),"DashboardSubtext",true));
+#endif
+    editionLayout->addStretch();
+    overview->addWidget(edition,27);
+    auto *contextCard=makeCard("DashboardContext");
+    auto *contextLayout=Studio::cardLayout(contextCard,9);
+    heading(contextLayout,QStringLiteral("Perangkat"),"device");
+    m_targetLabel=Studio::label(QString(),"DashboardContextValue",true);
+    m_resolutionLabel=Studio::label(QString(),"DashboardContextValue",true);
+    for(QLabel *value : {m_targetLabel,m_resolutionLabel}){
+        value->setProperty("uiLiteral",true);
+        value->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    }
+    contextLayout->addWidget(Studio::label("ADB","DashboardContextKey"));
+    contextLayout->addWidget(m_targetLabel);
+    contextLayout->addWidget(Studio::label(QStringLiteral("Resolusi"),"DashboardContextKey"));
+    contextLayout->addWidget(m_resolutionLabel);
+    contextLayout->addStretch();
+    overview->addWidget(contextCard,23);
+    auto *session=TealGold::card();
+    auto *sessionLayout=static_cast<QVBoxLayout *>(session->layout());
+    heading(sessionLayout,QStringLiteral("Sesi"),"stats");
+    auto *stats=new QGridLayout;
+    stats->setHorizontalSpacing(4);stats->setVerticalSpacing(3);
+    stats->setColumnStretch(1,1);
+    const auto stat=[stats](int row,const QString &name,const QString &initial,const char *object,QLabel *&value,const QString &icon){
+        auto *glyph=new QLabel;glyph->setPixmap(TealGold::icon(icon).pixmap(14,14));
+        stats->addWidget(glyph,row,0);
+        stats->addWidget(Studio::label(name,"DashboardStatCaption"),row,1);
+        value=Studio::label(initial,object);value->setProperty("uiLiteral",true);
+        value->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+        stats->addWidget(value,row,2);
+    };
+    stat(0,"DURASI","00:00:00","SessionDuration",m_sessionDuration,"timer");
+    stat(1,"ATTACK","0","SessionAttackCount",m_sessionAttackCount,"attack");
+    stat(2,"WALL TOTAL","0","SessionWallCount",m_sessionWallCount,"wall");
+    stat(3,"RECOVERY","0","SessionRecoveryCount",m_sessionRecoveryCount,"recovery");
+    sessionLayout->addLayout(stats);sessionLayout->addStretch();
+    overview->addWidget(session,24);
+    pageLayout->addLayout(overview);
+    m_sessionTitle=Studio::label("SESI","DashboardSessionFootnote");
+    m_sessionTitle->setProperty("uiLiteral",true);
+    m_sessionTitle->setParent(session);m_sessionTitle->hide();
     m_sessionAttackCount->setToolTip(QStringLiteral("Jumlah siklus battle yang mulai dijalankan."));
     m_sessionRecoveryCount->setToolTip(QStringLiteral("Aksi pemulihan popup, foreground, dan restart CoC."));
     m_sessionWallCount->setToolTip(QStringLiteral("Total upgrade Wall untuk profil aktif, berdasarkan klik pembayaran yang dikirim; bukan verifikasi server."));
-
-    auto *actions = new QHBoxLayout;
-    actions->setSpacing(3);
-    m_btnRuntimeStart = Studio::action(QStringLiteral("MULAI BOT"), Studio::Play, "DashStartButton");
-    m_btnRuntimeStop = Studio::action(QStringLiteral("HENTIKAN"), Studio::Stop, "DashStopButton");
-    m_btnRuntimeAttack = Studio::action(QStringLiteral("SERANG SEKARANG"), Studio::Target, "DashAttackButton");
+    auto *hero=makeCard("DashboardHero");
+    auto *heroLayout=Studio::cardLayout(hero,11);
+    auto *heroTop=new QHBoxLayout;
+    heroTop->addWidget(Studio::label(QStringLiteral("Kontrol Bot"),"DashboardSectionTitle"),1);
+    m_runtimeStateBadge=Studio::label("SIAP","RuntimeStateBadge");
+    m_runtimeStateBadge->setProperty("running",false);
+    m_runtimeStateBadge->setAlignment(Qt::AlignCenter);
+    heroTop->addWidget(m_runtimeStateBadge);
+    heroLayout->addLayout(heroTop);
+    auto *actions=new QHBoxLayout;actions->setSpacing(9);
+    m_btnRuntimeStart=TealGold::button("MULAI BOT","gold","play");
+    m_btnRuntimeStop=TealGold::button("HENTIKAN","danger","stop");
+    m_btnRuntimeAttack=TealGold::button("SERANG SEKARANG","teal","attack");
+    m_btnRuntimeStart->setObjectName("DashStartButton");
+    m_btnRuntimeStop->setObjectName("DashStopButton");
+    m_btnRuntimeAttack->setObjectName("DashAttackButton");
     m_btnRuntimeAttack->setToolTip(QStringLiteral("Jalankan satu serangan lalu berhenti."));
-    m_btnRuntimeStart->setIcon(Studio::icon(Studio::Play, QColor("#0D1925")));
-    m_btnRuntimeStop->setIcon(Studio::icon(Studio::Stop, QColor("#F17E88")));
-    for (QPushButton *button : {m_btnRuntimeStart, m_btnRuntimeStop, m_btnRuntimeAttack}) {
-        button->setMinimumHeight(22);
-        actions->addWidget(button, 1);
+    for(auto *button : {m_btnRuntimeStart,m_btnRuntimeStop,m_btnRuntimeAttack}) {
+        button->setMinimumWidth(0);actions->addWidget(button,1);
     }
     heroLayout->addLayout(actions);
-    m_runtimeContextLabel = Studio::label(QString(), "DashboardSubtext");
-    m_runtimeContextLabel->setParent(hero);
-    m_runtimeContextLabel->hide();
+    m_runtimeContextLabel=Studio::label(QString(),"DashboardSubtext");
+    m_runtimeContextLabel->setParent(hero);m_runtimeContextLabel->hide();
     pageLayout->addWidget(hero);
 
     m_sessionTimer = new QTimer(this);
@@ -235,7 +267,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
         button->setObjectName("DashModeButton");
         button->setCheckable(true);
         button->setCursor(Qt::PointingHandCursor);
-        button->setMinimumHeight(22);
+        button->setMinimumHeight(30);
         button->setMinimumWidth(0);
         return button;
     };
@@ -255,10 +287,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     };
 
     auto *modeCard = makeCard("DashboardSectionCard");
-    auto *modeLayout = Studio::cardLayout(modeCard, 5);
-    modeLayout->setSpacing(3);
-    sectionHeader(modeLayout, QStringLiteral("01"), QStringLiteral("Mode Operasi"),
-                  QStringLiteral("Pilih kegiatan utama yang dijalankan bot."));
+    auto *modeLayout = Studio::cardLayout(modeCard,11);
+    modeLayout->setSpacing(9);
+    heading(modeLayout,QStringLiteral("Mode Serangan"),"attack");
     m_btnUpgradeFarm = modeButton(QStringLiteral("FARM + AUTO UPGRADE"));
     m_btnFarmOnly = modeButton(QStringLiteral("FARM ONLY"));
     m_btnRank = modeButton(QStringLiteral("RANK BATTLE"));
@@ -274,14 +305,15 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     }
     modeLayout->addLayout(modeRow);
     m_modeInfo = Studio::label(QString(), "DashboardInlineNote", true);
-    modeLayout->addWidget(m_modeInfo);
+    m_modeInfo->setParent(modeCard);
+    m_modeInfo->hide();
 
     // Rank completion setting exists only when RANK is selected.
     m_rankSettingsCard = makeCard("DashboardRankContinuation");
-    auto *rankLayout = new QVBoxLayout(m_rankSettingsCard);
+    auto *rankLayout = new QHBoxLayout(m_rankSettingsCard);
     rankLayout->setContentsMargins(5, 3, 5, 3);
     rankLayout->setSpacing(3);
-    rankLayout->addWidget(Studio::label(QStringLiteral("SETELAH RANK SELESAI"), "DashboardStatCaption"));
+    rankLayout->addWidget(Studio::label(QStringLiteral("Setelah Rank"),"DashboardOptionLabel"),1);
     m_btnAfterFarm = makeModeButton(QStringLiteral("LANJUT FARM ONLY"), true);
     m_btnAfterUpgrade = makeModeButton(QStringLiteral("LANJUT FARM + UPGRADE"));
     m_btnAfterFarm->setObjectName("DashboardAfterFarm");
@@ -294,15 +326,14 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     afterRow->addWidget(m_btnAfterFarm, 1);
     afterRow->addWidget(m_btnAfterUpgrade, 1);
     rankLayout->addLayout(afterRow);
-    modeLayout->addWidget(m_rankSettingsCard);
-    pageLayout->addWidget(modeCard);
+
 
     // The upgrade target settings are irrelevant in FARM ONLY.
     m_upgradeCard = makeCard("DashboardUpgradeTargetsCard");
-    auto *upgradeLayout = Studio::cardLayout(m_upgradeCard, 5);
+    auto *upgradeLayout = Studio::cardLayout(m_upgradeCard,11);
     upgradeLayout->setSpacing(3);
-    sectionHeader(upgradeLayout, QStringLiteral("02"), QStringLiteral("Target Auto Upgrade"),
-                  QStringLiteral("Pilih jenis upgrade. Wall hanya memakai Upgrade More."));
+    heading(upgradeLayout,QStringLiteral("Target Auto Upgrade"),"multiwall");
+    upgradeLayout->addWidget(Studio::label(QStringLiteral("Pilih jenis upgrade. Wall hanya memakai Upgrade More."),"DashboardSectionSubtitle",true));
     m_upgradeContextHint = Studio::label(QString(), "DashboardInlineNote", true);
     upgradeLayout->addWidget(m_upgradeContextHint);
     auto *upgradeGrid = new QGridLayout;
@@ -324,7 +355,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     m_heroEnabled->setObjectName("UpgradeHeroToggle");
     m_troopsEnabled->setObjectName("UpgradeTroopsToggle");
     upgradeLayout->addLayout(upgradeGrid);
-    pageLayout->addWidget(m_upgradeCard);
+    auto *lowerCards=new QHBoxLayout;
+    lowerCards->setSpacing(10);
+    lowerCards->addWidget(m_upgradeCard,1);
     for (ToggleSwitch *toggle : {m_wallEnabled, m_buildingEnabled, m_heroEnabled, m_troopsEnabled}) {
         connect(toggle, &QAbstractButton::toggled, this, &DashboardPage::saveToProfile);
         connect(toggle, &QAbstractButton::toggled, this, [this](bool) { updateRankState(); });
@@ -332,11 +365,13 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
 
     // Preserve existing features, but reduce clutter in the default view.
     auto *advancedCard = makeCard("DashboardSectionCard");
-    auto *advancedLayout = Studio::cardLayout(advancedCard, 5);
+    auto *advancedLayout = Studio::cardLayout(advancedCard,11);
     m_advancedButton = new QPushButton(QStringLiteral("PENGATURAN TAMBAHAN   ▾"));
     m_advancedButton->setObjectName("DashDisclosure");
     m_advancedButton->setCheckable(true);
-    m_advancedButton->setChecked(false);
+    m_advancedButton->setChecked(true);
+    m_advancedButton->setText(QStringLiteral("PENGATURAN TAMBAHAN   ▴"));
+    m_advancedButton->setIcon(TealGold::icon("settings"));
     m_advancedButton->setCursor(Qt::PointingHandCursor);
     advancedLayout->addWidget(m_advancedButton);
     m_advancedPanel = new QWidget;
@@ -354,7 +389,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     spellGroup->addButton(m_btnSpellCustomPoints);
     spellRow->addWidget(m_btnSpellBaseCenter, 1);
     spellRow->addWidget(m_btnSpellCustomPoints, 1);
-    advancedInner->addLayout(spellRow);
+    modeLayout->addLayout(spellRow);
+    modeLayout->addWidget(m_rankSettingsCard);
+    pageLayout->addWidget(modeCard);
     m_spellResolutionHint = Studio::label(QString(), "DashboardSectionSubtitle");
     m_spellResolutionHint->hide();
     advancedInner->addWidget(m_spellResolutionHint);
@@ -372,14 +409,15 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
         QStringLiteral("Pertahankan ukuran dan posisi jendela saat dibuka lagi."), m_rememberWindowToggle), 1, 0);
     advancedInner->addLayout(advancedGrid);
     advancedLayout->addWidget(m_advancedPanel);
-    m_advancedPanel->hide();
+    m_advancedPanel->show();
     connect(m_advancedButton, &QPushButton::toggled, this, [this](bool opened) {
         m_advancedPanel->setVisible(opened);
         m_advancedButton->setText(UiLanguage::translate(opened
             ? QStringLiteral("PENGATURAN TAMBAHAN   ▴")
             : QStringLiteral("PENGATURAN TAMBAHAN   ▾")));
     });
-    pageLayout->addWidget(advancedCard);
+    lowerCards->addWidget(advancedCard,1);
+    pageLayout->addLayout(lowerCards);
 
     m_customFlowCard = makeCard("DashboardSectionCard");
     auto *customLayout = Studio::cardLayout(m_customFlowCard, 5);
@@ -393,7 +431,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
 #ifdef MELATI_DEVELOPER_OFFLINE
     auto *developerCard = makeCard("DashboardFooterStrip");
     auto *developerLayout = new QHBoxLayout(developerCard);
-    developerLayout->setContentsMargins(5, 2, 5, 2);
+    developerLayout->setContentsMargins(11,8,11,8);
     developerLayout->setSpacing(4);
     developerLayout->addWidget(Studio::label(QStringLiteral("DEVELOPER OFFLINE"), "DashboardFooterTitle"));
     developerLayout->addStretch();
@@ -763,8 +801,8 @@ void DashboardPage::updateRankState()
     const bool upgradeMode = m_btnUpgradeFarm->isChecked();
     const bool showUpgradeTargets = upgradeMode || (rankMode && m_btnAfterUpgrade->isChecked());
 
-    if (m_rankSettingsCard) m_rankSettingsCard->setVisible(rankMode);
-    if (m_upgradeCard) m_upgradeCard->setVisible(showUpgradeTargets);
+    if (m_rankSettingsCard) m_rankSettingsCard->setVisible(true);
+    if (m_upgradeCard) { m_upgradeCard->setVisible(true); m_upgradeCard->setEnabled(showUpgradeTargets); }
     if (m_btnAfterFarm) m_btnAfterFarm->setEnabled(rankMode && !m_runtimeRunning);
     if (m_btnAfterUpgrade) m_btnAfterUpgrade->setEnabled(rankMode && !m_runtimeRunning);
 
