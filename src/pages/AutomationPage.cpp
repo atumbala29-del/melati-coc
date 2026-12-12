@@ -1,4 +1,5 @@
 #include "AutomationPage.h"
+#include "../themes/TealGold.h"
 #include "../core/ProfileManager.h"
 #include "../core/AssetLibrary.h"
 #include "../core/VisionEngine.h"
@@ -36,14 +37,22 @@ QComboBox *assetPicker(AssetLibrary *assets,const QString &id,QWidget *parent=nu
     c->setProperty("uiTranslateEmptyItem",true);c->addItem(t("Pilih aset"),QString());for(const auto &a:assets->assets())if(a.enabled)c->addItem(a.name,a.id);
     if(!id.isEmpty()&&c->findData(id)<0)c->addItem(id+" (missing)",id);c->setCurrentIndex(std::max(0,c->findData(id)));return c;
 }
-QWidget *scrollPage(QWidget *body){auto *s=new QScrollArea;s->setWidgetResizable(true);s->setFrameShape(QFrame::NoFrame);s->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);s->setWidget(body);return s;}
+QWidget *scrollPage(QWidget *body) { return TealGold::scroll(body); }
 }
 AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,VisionEngine *vision,OcrEngine *ocr,QWidget *parent)
     :QWidget(parent),m_profiles(profiles),m_assets(assets),m_vision(vision),m_ocr(ocr)
 {
     setObjectName("AutomationPage");auto *outer=new QVBoxLayout(this);outer->setContentsMargins(0,0,0,0);outer->setSpacing(5);
-    auto *bar=new QHBoxLayout;bar->addWidget(Studio::label(t("Otomasi"),"CardTitle"));bar->addStretch();auto *saveButton=Studio::action(t("Simpan"),Studio::Check,"PrimaryButton");saveButton->setObjectName("AutomationSave");bar->addWidget(saveButton);outer->addLayout(bar);
-    auto *tabs=new QTabWidget;tabs->setObjectName("AutomationTabs");m_body=tabs;outer->addWidget(tabs,1);
+    auto *bar = TealGold::section(outer,"tools",t("Otomasi"));
+    auto *saveButton = Studio::action(t("Simpan"),Studio::Save,"PrimaryButton");
+    saveButton->setObjectName("AutomationSave");
+    bar->addWidget(saveButton);
+    auto *tabs = new QTabWidget;
+    tabs->setObjectName("AutomationTabs");
+    tabs->setUsesScrollButtons(true);
+    tabs->setElideMode(Qt::ElideNone);
+    m_body=tabs;
+    outer->addWidget(tabs,1);
     auto *workers=new QWidget;auto *workerLayout=new QVBoxLayout(workers);workerLayout->setContentsMargins(8,8,8,8);
     m_checkWorkerBeforeUpgrade=new QCheckBox(t("Cek Worker sebelum Upgrade"));
     m_checkWorkerBeforeUpgrade->setObjectName("CheckWorkerBeforeUpgrade");
@@ -58,9 +67,9 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     workerLayout->addWidget(Studio::label(t("Pilih ikon stabil sebagai aset, lalu crop angka tersedia/total. Nilai 0 atau tidak jelas: lewati upgrade."),"HintText",true));
     for(const auto &key:QStringList{"builder","research"}) {
         auto *card=Studio::card();auto *v=Studio::cardLayout(card,8);
-        v->addWidget(Studio::label(key=="builder"?t("Builder · Wall / Building / Hero"):t("Riset · Troops"),"CardTitle"));
+        TealGold::section(v,key=="builder"?"building":"troops",key=="builder"?t("Builder · Wall / Building / Hero"):t("Riset · Troops"));
         auto *combo=assetPicker(assets,{});combo->setObjectName("CounterAsset_"+key);m_counterAssets[key]=combo;v->addWidget(combo);
-        auto *buttons=new QHBoxLayout;auto *region=new QPushButton(t("Area angka"));auto *test=new QPushButton(t("Tes indikator"));buttons->addWidget(region);buttons->addWidget(test);buttons->addStretch();v->addLayout(buttons);
+        auto *buttons=new QHBoxLayout;auto *region=Studio::action(t("Area angka"),Studio::Capture);auto *test=Studio::action(t("Tes indikator"),Studio::Test);buttons->addWidget(region);buttons->addWidget(test);buttons->addStretch();v->addLayout(buttons);
         auto *state=Studio::label({},"HintText",true);m_counterStatus[key]=state;v->addWidget(state);workerLayout->addWidget(card);
         connect(region,&QPushButton::clicked,this,[this,key]{selectCounterRegion(key);});connect(test,&QPushButton::clicked,this,[this,key]{testCounter(key);});
         connect(combo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,key](int){if(m_loading)return;auto c=m_draft.value(key).toObject();c["asset_id"]=m_counterAssets[key]->currentData().toString();c.remove("rect");m_draft[key]=c;m_counterStatus[key]->setText(t("Pilih ulang area angka."));});
@@ -77,7 +86,7 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     for (const QString &role : {QString("upgrade_gold"),QString("upgrade_elixir")}) {
         const QString kind=role=="upgrade_gold" ? "gold" : "elixir";
         auto *card=Studio::card();auto *v=Studio::cardLayout(card,8);
-        v->addWidget(Studio::label(kind=="gold" ? "Gold" : "Elixir", "CardTitle"));
+        v->addWidget(Studio::label(kind=="gold" ? "Gold" : "Elixir", kind=="gold"?"TgGoldLabel":"TgElixirLabel"));
         auto *buttons=new QHBoxLayout;
         auto *select=new QPushButton(t("Pilih area warna"));
         select->setObjectName("UpgradeMoreSelect_"+kind);
@@ -134,6 +143,9 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     zv->addWidget(resetZoom);
     m_zoomSummary=Studio::label({},"HintText",true);
     m_zoomSummary->setObjectName("ZoomSummary");zv->addWidget(m_zoomSummary);
+    auto *zoomPanel = TealGold::card();
+    auto *zoomFields = static_cast<QVBoxLayout *>(zoomPanel->layout());
+    TealGold::section(zoomFields,"position",t("Zoom Out"));
     auto *zForm=new QFormLayout;
     zForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     zForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -142,7 +154,10 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
     m_zoomMethod->addItem(t("MEmu Native (stabil, tanpa koordinat)"),"MEMU");
     m_zoomMethod->addItem(t("MEmu Ctrl+Wheel (koordinat custom)"),"MEMU_WHEEL");
     m_zoomMethod->addItem(t("Custom Pinch (2 jari, eksperimental)"),"CUSTOM_PINCH");
-    zForm->addRow(t("Metode Zoom Out"),m_zoomMethod);
+    auto *method = new QHBoxLayout;
+    method->addWidget(Studio::label(t("Metode Zoom Out"),"FieldLabel"));
+    method->addWidget(m_zoomMethod,1);
+    zoomFields->addLayout(method);
     auto *zoomPointButton=new QPushButton(t("Capture CoC & pilih pusat zoom"));
     zoomPointButton->setObjectName("ZoomSelectPoint");
     auto *zoomTestButton=new QPushButton(t("Tes zoom 1 langkah"));
@@ -230,10 +245,24 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
 
     auto *settings=new QWidget;auto *sv=new QVBoxLayout(settings);
     sv->setContentsMargins(8,8,8,8);
-    auto *form=new QFormLayout;form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    const auto group = [sv](const QString &symbol,const QString &title) {
+        auto *panel = TealGold::card();
+        auto *body = static_cast<QVBoxLayout *>(panel->layout());
+        TealGold::section(body,symbol,title);
+        auto *form = new QFormLayout;
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        form->setHorizontalSpacing(16);
+        body->addLayout(form);
+        sv->addWidget(panel);
+        return form;
+    };
+    auto *restart = group("recovery",t("Pemulihan sesi"));
+    auto *battle = group("timer",t("Waktu pertempuran"));
+    auto *legacy = group("troops","Legacy Wave");
+    auto *walls = group("wall",t("Wall dan resource"));
     m_resource=new Studio::ComboBox;m_resource->addItem("Gold","GOLD");m_resource->addItem("Elixir","ELIXIR");
-    form->addRow(t("Prioritas resource Wall"),m_resource);
+    walls->addRow(t("Prioritas resource Wall"),m_resource);
     for(const auto &setting:AutomationConfig::numberSettings()) {
         auto *n=new QDoubleSpinBox(this);
         n->setObjectName(QString("Policy_")+setting.key);
@@ -243,12 +272,18 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
         if(key=="zoom_steps"||key=="zoom_step_delay_ms"||key=="zoom_settle_ms"||
            key=="zoom_center_x"||key=="zoom_center_y"||key=="zoom_duration_ms"||key=="zoom_pinch_rotation")
             zForm->addRow(t(setting.label),n);
-        else if(!key.startsWith("zoom_"))
+        else if(!key.startsWith("zoom_")) {
+            auto *form = battle;
+            if (key.startsWith("wall_") || key=="upgrade_limit") form = walls;
+            else if (key.contains("restart") || key=="cold_launch_wait") form = restart;
+            else if (key.startsWith("legacy_wave_")) form = legacy;
             form->addRow(t(setting.label),n);
-        // Old ADB pinch radius settings are preserved for migration only;
-        // never execute simultaneous swipe commands.
+        } else {
+            // Keep migration values without displaying orphaned inputs.
+            n->hide();
+        }
     }
-    zv->addLayout(zForm);zv->addStretch();
+    zoomFields->addLayout(zForm);zv->addWidget(zoomPanel);zv->addStretch();
     tabs->addTab(scrollPage(zoom),t("Zoom Out"));
     tabs->addTab(targets,t("Target"));
     connect(resetZoom,&QPushButton::clicked,this,[this]{
@@ -262,13 +297,15 @@ AutomationPage::AutomationPage(ProfileManager *profiles,AssetLibrary *assets,Vis
         refreshZoomSummary();
         save();
     });
-    sv->addLayout(form);
     sv->addWidget(Studio::label(t("Urutan jenis upgrade"),"FieldLabel"));m_order=new QListWidget;
     m_order->setMaximumHeight(115);sv->addWidget(m_order);auto *ob=new QHBoxLayout;
     for(int delta:{-1,1}){auto *b=new QPushButton(delta<0?t("Naik"):t("Turun"));ob->addWidget(b);connect(b,&QPushButton::clicked,this,[this,delta]{int i=m_order->currentRow(),j=i+delta;if(i<0||j<0||j>=m_order->count())return;auto *item=m_order->takeItem(i);m_order->insertItem(j,item);m_order->setCurrentRow(j);});}
     ob->addStretch();sv->addLayout(ob);sv->addStretch();tabs->addTab(scrollPage(settings),t("Timing"));
     auto *events=new QWidget;auto *ev=new QVBoxLayout(events);ev->setContentsMargins(8,8,8,8);ev->addWidget(Studio::label(t("Flow setelah Return Home. Aktifkan Event di dashboard. Flow kosong berarti tanpa aksi."),"HintText",true));m_event=new AutomationStepsEditor(assets,vision,false);ev->addWidget(m_event,1);tabs->addTab(events,"Event");
     tabs->addTab(scrollPage(more),t("Upgrade More"));
+    const QStringList icons = {"building","position","target","timer","event","wall"};
+    tabs->setIconSize(QSize(13,13));
+    for (int i=0; i<tabs->count(); ++i) tabs->setTabIcon(i,TealGold::icon(icons.at(i)));
     m_status=Studio::label({},"HintText",true);m_status->setObjectName("AutomationStatus");outer->addWidget(m_status);
     connect(saveButton,&QPushButton::clicked,this,[this]{save();});connect(profiles,&ProfileManager::activeProfileChanged,this,[this](const QString &){reload();});
     connect(tabs,&QTabWidget::currentChanged,this,[this](int){m_status->setText(t("GLOBAL · Berlaku untuk semua profil. Tekan Simpan untuk menerapkan."));});
@@ -452,6 +489,7 @@ void AutomationPage::testUpgradeMoreArea(const QString &role)
     if (!match.found) return;
     QDialog dialog(this);dialog.setObjectName("UpgradePricePreview");dialog.setWindowTitle(t("Tes area harga"));
     auto *layout=new QVBoxLayout(&dialog);
+    TealGold::dialogHeader(&dialog,layout,"target");
     layout->addWidget(Studio::label(m_upgradeMoreStatus[role]->text(),"HintText",true));
     QImage button=screen.copy(match.buttonRect);
     {QPainter painter(&button);painter.setPen(QPen(QColor("#00c398"),2));
@@ -477,7 +515,10 @@ void AutomationPage::editTarget(int index)
 {
     if(m_running)return;const auto key=m_category->currentData().toString();auto plans=m_draft.value("plans").toObject();auto targets=plans.value(key).toArray();
     auto target=index<0?QJsonObject{{"enabled",true},{"steps",AutomationConfig::defaultUpgradeSteps()}}:targets[index].toObject();
-    QDialog dialog(this);dialog.setObjectName("UpgradeTargetDialog");dialog.setWindowTitle(t("Target upgrade"));dialog.resize(560,490);auto *v=new QVBoxLayout(&dialog);auto *form=new QFormLayout;
+    QDialog dialog(this);dialog.setObjectName("UpgradeTargetDialog");dialog.setWindowTitle(t("Target upgrade"));dialog.resize(560,490);
+    auto *v=new QVBoxLayout(&dialog);
+    TealGold::dialogHeader(&dialog,v,"target");
+    auto *form=new QFormLayout;
     auto *name=new QLineEdit(target.value("name").toString());auto *asset=assetPicker(m_assets,target.value("asset_id").toString());auto *enabled=new QCheckBox(t("Aktif"));enabled->setChecked(target.value("enabled").toBool(true));form->addRow(t("Nama"),name);form->addRow(t("Aset target"),asset);form->addRow(enabled);v->addLayout(form);
     v->addWidget(Studio::label(t("CHECK_WORKER sebelum SELECT_TARGET. VERIFY_STARTED memakai indikator baru setelah konfirmasi, bukan tombol upgrade."),"HintText",true));
     auto *steps=new AutomationStepsEditor(m_assets,m_vision,true);steps->setSteps(target.value("steps").toArray());v->addWidget(steps,1);

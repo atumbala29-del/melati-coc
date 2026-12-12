@@ -1,4 +1,6 @@
 #include "VisionEngine.h"
+#include "../themes/TealGold.h"
+#include "../UiLanguage.h"
 
 #include "AssetLibrary.h"
 #include "AutomationConfig.h"
@@ -40,7 +42,7 @@ public:
           m_image(image)
     {
         setMouseTracking(true);
-        setMinimumSize(760, 430);
+        setMinimumSize(400, 225);
         setFocusPolicy(Qt::StrongFocus);
     }
 
@@ -444,17 +446,15 @@ public:
         auto *layout =
             new QVBoxLayout(this);
 
-        layout->setContentsMargins(
-            8, 8, 8, 8
-        );
-
-        layout->setSpacing(6);
+        setObjectName("CropDialog");
+        TealGold::dialogHeader(this,layout,"position",title);
 
         auto *hint =
             new QLabel(
                 "Drag kotak hanya pada bagian gambar yang unik dan stabil. ENTER/SPACE untuk simpan, ESC untuk batal."
             );
 
+        hint->setObjectName("HintText");
         hint->setWordWrap(true);
 
         m_selector =
@@ -485,6 +485,7 @@ public:
         );
 
         buttons->addStretch();
+        save->setObjectName("PrimaryButton");
         buttons->addWidget(cancel);
         buttons->addWidget(save);
 
@@ -595,7 +596,7 @@ public:
           m_maxCount(qMax(m_minCount, maxCount))
     {
         setMouseTracking(true);
-        setMinimumSize(760, 430);
+        setMinimumSize(400, 225);
         setFocusPolicy(Qt::StrongFocus);
     }
 
@@ -941,21 +942,19 @@ public:
         auto *layout =
             new QVBoxLayout(this);
 
-        layout->setContentsMargins(
-            8, 8, 8, 8
-        );
-
-        layout->setSpacing(6);
+        setObjectName("PointsDialog");
+        TealGold::dialogHeader(this,layout,"target",title);
 
         auto *hint =
             new QLabel(
-                QString(
+                UiLanguage::translate(
                     "Pilih %1 sampai %2 titik. Klik kiri menambah titik, klik kanan membatalkan titik terakhir. Urutan klik disimpan."
                 )
                 .arg(minCount)
                 .arg(maxCount)
             );
 
+        hint->setObjectName("HintText");
         hint->setWordWrap(true);
 
         m_selector =
@@ -988,6 +987,7 @@ public:
         );
 
         buttons->addStretch();
+        save->setObjectName("PrimaryButton");
         buttons->addWidget(cancel);
         buttons->addWidget(save);
 

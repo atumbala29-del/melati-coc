@@ -1,5 +1,6 @@
 #include "LineupPage.h"
 #include "../widgets/Studio.h"
+#include "../themes/TealGold.h"
 #include "../UiLanguage.h"
 #include <QGridLayout>
 
@@ -48,7 +49,7 @@ public:
           m_index(index), m_generation(generation)
     {
         setObjectName("LineupIndex");
-        setFixedSize(32, 28);
+        setFixedSize(38, 30);
         setAlignment(Qt::AlignCenter);
         setCursor(Qt::OpenHandCursor);
         setToolTip(UiLanguage::translate(QStringLiteral("Tahan dan geser untuk mengubah urutan lineup.")));
@@ -108,7 +109,7 @@ public:
     {
         setAcceptDrops(true);
         m_indicator = new QFrame(this);
-        m_indicator->setStyleSheet(QStringLiteral("background-color: #D9B765; border: none;"));
+        m_indicator->setStyleSheet(QStringLiteral("background-color: #F8DB83; border: none;"));
         m_indicator->setAttribute(Qt::WA_TransparentForMouseEvents);
         m_indicator->hide();
         m_scrollTimer = new QTimer(this);
@@ -469,40 +470,72 @@ LineupPage::LineupPage(
       m_profileManager(profileManager),
       m_assetLibrary(assetLibrary)
 {
-    auto *pageLayout=new QVBoxLayout(this);
-    pageLayout->setContentsMargins(10,8,10,8); pageLayout->setSpacing(6);
-    auto *head=new QHBoxLayout;
-    head->addWidget(Studio::label(QStringLiteral("Susunan Pasukan"),"PageTitle"));
-    head->addStretch();
-    auto *clearButton=Studio::iconAction(Studio::Trash,QStringLiteral("HAPUS SEMUA"),true);
-    head->addWidget(clearButton); pageLayout->addLayout(head);
-    m_lineupSummary=Studio::label(QString(),"CountBadge");
-    head->insertWidget(1,m_lineupSummary);
-    auto *addCard=makeCard();
-    auto *addLayout=Studio::cardLayout(addCard,6);
-    auto *controls=new QHBoxLayout; controls->setSpacing(4);
+    setObjectName("LineupPage");
+    auto *pageLayout = new QVBoxLayout(this);
+    auto *header = TealGold::pageHeader(pageLayout,"Susunan Pasukan","Atur urutan troop, hero, dan spell.");
+    QLabel *profile = nullptr;
+    header->addWidget(TealGold::badge("profile",{},&profile),0,Qt::AlignTop);
+    if (m_profileManager) {
+        const auto showProfile = [profile](const QString &name) {
+            TealGold::setShortText(profile,name,155);
+        };
+        showProfile(m_profileManager->activeProfile());
+        connect(m_profileManager,&ProfileManager::activeProfileChanged,profile,showProfile);
+    }
+
+    auto *counts = new QHBoxLayout;
+    counts->setSpacing(9);
+    const auto counter = [counts](const QString &icon, const QString &title, const QColor &color) {
+        auto *card = Studio::card("TgCounter");
+        auto *row = new QHBoxLayout(card);
+        row->setContentsMargins(11,8,11,8);
+        row->addWidget(TealGold::glyph(icon,18,color));
+        row->addWidget(TealGold::label(title,"FieldLabel"),1);
+        auto *value = TealGold::label("0","TgCount");
+        row->addWidget(value);
+        counts->addWidget(card,1);
+        return value;
+    };
+    m_troopCount = counter("troops","Troops",QColor("#70E9DE"));
+    m_heroCount = counter("hero","Hero",QColor("#F8DB83"));
+    m_spellCount = counter("spell","Spell",QColor("#DDB0F9"));
+    pageLayout->addLayout(counts);
+
+    auto *addCard = TealGold::card();
+    auto *addLayout = static_cast<QVBoxLayout *>(addCard->layout());
+    auto *pickerHeading = TealGold::section(addLayout,"lineup","Tambah Item Lineup");
+    m_assetHint = Studio::label({},"HintText",true);
+    m_assetHint->setAlignment(Qt::AlignRight|Qt::AlignVCenter);
+    pickerHeading->addWidget(m_assetHint,1);
+    auto *controls = new QHBoxLayout;
+    controls->setSpacing(7);
     m_assetCombo=new ScrollSafeComboBox;
     m_assetCombo->setObjectName("LineupAssetPicker");
     m_assetCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_assetCombo->setMinimumContentsLength(10);
     m_assetCombo->setMinimumWidth(0);
     m_qtySpin=new ScrollSafeSpinBox;
-    m_qtySpin->setRange(1,999); m_qtySpin->setValue(1); m_qtySpin->setFixedWidth(65);
+    m_qtySpin->setRange(1,999); m_qtySpin->setValue(1); m_qtySpin->setFixedWidth(73);
     m_qtySpin->setAccessibleName(QStringLiteral("JUMLAH"));
     m_addButton=Studio::action(QStringLiteral("TAMBAH ASET"),Studio::Plus,"PrimaryButton");
-    controls->addWidget(m_assetCombo,1); controls->addWidget(m_qtySpin); controls->addWidget(m_addButton);
+    m_assetCombo->setAccessibleName(QStringLiteral("ASET VISUAL"));
+    controls->addWidget(m_assetCombo,1);
+    controls->addWidget(Studio::label("JUMLAH","TinyCaption"));
+    controls->addWidget(m_qtySpin);
+    controls->addWidget(m_addButton);
     addLayout->addLayout(controls);
-    m_assetHint=Studio::label(QString(),"HintText",true);
-    m_assetHint->setParent(addCard);m_assetHint->hide();pageLayout->addWidget(addCard);
-    auto *orderHead=new QHBoxLayout;
-    orderHead->addWidget(Studio::label(QStringLiteral("URUTAN DEPLOYMENT"),"SectionCaption"));
+    pageLayout->addWidget(addCard);
+    auto *orderHead = new QHBoxLayout;
+    orderHead->addWidget(Studio::label("URUTAN DEPLOYMENT","SectionCaption"));
     orderHead->addStretch();
-    orderHead->addWidget(Studio::label(QStringLiteral("Tahan nomor baris, lalu geser."),"HintText"));
+    orderHead->addWidget(Studio::label("Tahan nomor baris, lalu geser.","HintText"));
+    auto *clearButton = Studio::iconAction(Studio::Trash,"HAPUS SEMUA",true);
+    orderHead->addWidget(clearButton);
     pageLayout->addLayout(orderHead);
     auto *scroll=new QScrollArea;
     scroll->setObjectName("LineupScroll");
     scroll->setWidgetResizable(true); scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_rowsHost=new LineupRowsHost(scroll, [this](int source, int target, quint64 generation) {
         // Rebuild only after the drop event. Reject delayed drops after a profile reload.
         QTimer::singleShot(0, this, [this, source, target, generation]() {
@@ -511,7 +544,7 @@ LineupPage::LineupPage(
         });
     });
     m_rowsLayout=new QVBoxLayout(m_rowsHost);
-    m_rowsLayout->setContentsMargins(0,0,0,0); m_rowsLayout->setSpacing(4);
+    m_rowsLayout->setContentsMargins(0,0,0,0); m_rowsLayout->setSpacing(7);
     scroll->setWidget(m_rowsHost); pageLayout->addWidget(scroll,1);
 
     connect(
@@ -827,7 +860,9 @@ void LineupPage::renderRows()
         else if (type=="SPELL") spells+=item.qty;
         else troops+=item.qty;
     }
-    if (m_lineupSummary) m_lineupSummary->setText(QStringLiteral("%1 troops   /   %2 heroes   /   %3 spells").arg(troops).arg(heroes).arg(spells));
+    m_troopCount->setText(QString::number(troops));
+    m_heroCount->setText(QString::number(heroes));
+    m_spellCount->setText(QString::number(spells));
 
     if (m_lineup.isEmpty())
     {
@@ -843,7 +878,8 @@ void LineupPage::renderRows()
             10, 13, 10, 13
         );
 
-        emptyLayout->setSpacing(3);
+        emptyLayout->setSpacing(6);
+        emptyLayout->addWidget(TealGold::glyph("lineup",30),0,Qt::AlignHCenter);
 
         auto *emptyTitle =
             new QLabel(
@@ -908,8 +944,8 @@ void LineupPage::renderRows()
         row->setObjectName("LineupRow");
         row->setProperty("category",item.type.trimmed().toUpper());
         auto *layout = new QGridLayout(row);
-        layout->setContentsMargins(5,4,5,4);
-        layout->setHorizontalSpacing(4); layout->setVerticalSpacing(0);
+        layout->setContentsMargins(7,7,9,7);
+        layout->setHorizontalSpacing(7); layout->setVerticalSpacing(5);
         layout->setColumnStretch(2,1);
 
         auto *indexLabel = new LineupDragHandle(index, m_rowGeneration, row);
@@ -971,9 +1007,9 @@ void LineupPage::renderRows()
 
         if (!imageLoaded)
         {
-            image->setText(
-                item.type.left(1)
-            );
+            const auto symbol = item.type == "SPELL" ? "spell" : item.type == "HERO" ? "hero" : "troops";
+            image->setPixmap(TealGold::icon(symbol).pixmap(20,20));
+            image->setProperty("uiLiteral",true);
 
             image->setObjectName(
                 "AssetPreviewText"
@@ -1090,22 +1126,10 @@ void LineupPage::renderRows()
             }
         }
 
-        auto *subLabel =
-            new QLabel(
-                subText
-            );
 
-        subLabel->setObjectName(
-            "HintText"
-        );
-
-        subLabel->setWordWrap(true);
-
-        info->addWidget(
-            rowAssetCombo
-        );
-
-        subLabel->setParent(row);subLabel->hide();
+        info->addWidget(rowAssetCombo);
+        if (!imageLoaded || subText.contains("Duplicate"))
+            info->addWidget(Studio::label(subText,"HintText",true));
         rowAssetCombo->setToolTip(subText);
 
         QSpinBox *heroSkillSpin = nullptr;
@@ -1122,12 +1146,12 @@ void LineupPage::renderRows()
                 "LineupSkillControl"
             );
 
-            auto *heroSettings = new QVBoxLayout(heroSkillControl);
-            heroSettings->setContentsMargins(3, 2, 3, 2);
-            heroSettings->setSpacing(3);
+            auto *heroSettings = new QHBoxLayout(heroSkillControl);
+            heroSettings->setContentsMargins(8, 4, 8, 4);
+            heroSettings->setSpacing(12);
             auto *heroSkillLayout = new QHBoxLayout;
             heroSkillLayout->setContentsMargins(0,0,0,0);
-            heroSkillLayout->setSpacing(2);
+            heroSkillLayout->setSpacing(5);
             heroSettings->addLayout(heroSkillLayout);
 
             auto *heroSkillLabel =
@@ -1149,7 +1173,7 @@ void LineupPage::renderRows()
             heroSkillSpin->setSpecialValueText("FLOW");
             heroSkillSpin->setSuffix(" spell");
             heroSkillSpin->setButtonSymbols(QAbstractSpinBox::NoButtons);
-            heroSkillSpin->setFixedWidth(64);
+            heroSkillSpin->setFixedWidth(74);
             heroSkillSpin->setFixedHeight(27);
             heroSkillSpin->setToolTip(
                 "FLOW = ikut HERO_SKILL di Attack Flow. Nilai > 0 = aktifkan skill hero setelah total spell sebanyak nilai ini sudah turun; spell berikutnya tetap lanjut."
@@ -1195,6 +1219,7 @@ void LineupPage::renderRows()
             heroClicksSpin->setAccessibleName(UiLanguage::translate(QStringLiteral("Klik skill hero")));
             clickRow->addWidget(clickLabel,1);
             clickRow->addWidget(heroClicksSpin);
+            heroSettings->addStretch();
             heroSettings->addLayout(clickRow);
 
             auto *delayRow = new QHBoxLayout;
@@ -1208,13 +1233,14 @@ void LineupPage::renderRows()
             heroDelaySpin->setSingleStep(0.1);
             heroDelaySpin->setValue(qBound(0.0,item.heroSkillDelaySeconds,10.0));
             heroDelaySpin->setSuffix(" s");
-            heroDelaySpin->setFixedWidth(64);
+            heroDelaySpin->setFixedWidth(76);
             heroDelaySpin->setFixedHeight(27);
             heroDelaySpin->setToolTip(UiLanguage::translate(QStringLiteral("Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.")));
             heroDelaySpin->setAccessibleName(UiLanguage::translate(QStringLiteral("Jeda skill hero")));
             heroDelaySpin->setEnabled(heroClicksSpin->value()>1);
             delayRow->addWidget(delayLabel,1);
             delayRow->addWidget(heroDelaySpin);
+            heroSettings->addStretch();
             heroSettings->addLayout(delayRow);
             connect(heroClicksSpin,qOverload<int>(&QSpinBox::valueChanged),heroDelaySpin,
                     [heroDelaySpin](int clicks){ heroDelaySpin->setEnabled(clicks>1); });
@@ -1254,10 +1280,10 @@ void LineupPage::renderRows()
             spellDelayControl->setObjectName("LineupSkillControl");
 
             auto *spellDelayLayout = new QHBoxLayout(spellDelayControl);
-            spellDelayLayout->setContentsMargins(5, 0, 4, 0);
+            spellDelayLayout->setContentsMargins(8, 4, 8, 4);
             spellDelayLayout->setSpacing(4);
 
-            auto *spellDelayLabel = new QLabel("DELAY");
+            auto *spellDelayLabel = new QLabel("Jeda spell");
             spellDelayLabel->setObjectName("LineupSkillLabel");
 
             spellDelaySpin = new ScrollSafeDoubleSpinBox;
@@ -1267,22 +1293,19 @@ void LineupPage::renderRows()
             spellDelaySpin->setSingleStep(0.1);
             spellDelaySpin->setValue(qBound(0.0, item.spellDelaySeconds, 10.0));
             spellDelaySpin->setSuffix(" s");
-            spellDelaySpin->setFixedWidth(64);
+            spellDelaySpin->setFixedWidth(76);
             spellDelaySpin->setFixedHeight(27);
             spellDelaySpin->setToolTip(
                 "Jeda setelah cast dari row spell ini sebelum cast berikutnya. 0.0 = tanpa jeda. Berlaku di legacy battle dan Dynamic Flow."
             );
 
-            spellDelayLayout->addWidget(spellDelayLabel);
+            spellDelayLayout->addWidget(spellDelayLabel,1);
             spellDelayLayout->addWidget(spellDelaySpin);
         }
 
         auto *minusButton =
             makeSmallButton("−");
 
-        minusButton->setFixedWidth(
-            24
-        );
 
         auto *qtyLabel =
             new QLabel(
@@ -1306,28 +1329,25 @@ void LineupPage::renderRows()
         auto *plusButton =
             makeSmallButton("+");
 
-        plusButton->setFixedWidth(
-            24
-        );
 
         auto *upButton =
             makeSmallButton("↑");
 
-        upButton->setFixedWidth(
-            24
-        );
 
         auto *downButton =
             makeSmallButton("↓");
 
-        downButton->setFixedWidth(
-            24
-        );
 
         upButton->setText(QString()); upButton->setIcon(Studio::icon(Studio::Up));
         upButton->setAccessibleName(QStringLiteral("Pindah ke atas")); upButton->setToolTip(QStringLiteral("Pindah ke atas"));
         downButton->setText(QString()); downButton->setIcon(Studio::icon(Studio::Down));
         downButton->setAccessibleName(QStringLiteral("Pindah ke bawah")); downButton->setToolTip(QStringLiteral("Pindah ke bawah"));
+        for (auto *control : {minusButton,plusButton,upButton,downButton}) {
+            control->setFixedSize(27,27);
+            control->setObjectName("IconButton");
+        }
+        minusButton->setAccessibleName("Kurangi jumlah");
+        plusButton->setAccessibleName("Tambah jumlah");
         auto *removeButton=Studio::iconAction(Studio::Trash,QStringLiteral("HAPUS"),true);
 
         upButton->setEnabled(
@@ -1450,15 +1470,12 @@ void LineupPage::renderRows()
         layout->addWidget(indexLabel,0,0,Qt::AlignVCenter);
         layout->addWidget(preview,0,1,Qt::AlignVCenter);
         layout->addLayout(info,0,2);
-        auto *skillSlot=new QWidget;skillSlot->setFixedWidth(126);
-        auto *skillLayout=new QHBoxLayout(skillSlot);skillLayout->setContentsMargins(0,0,0,0);
-        if(heroSkillControl)skillLayout->addWidget(heroSkillControl);
-        if(spellDelayControl)skillLayout->addWidget(spellDelayControl);
-        layout->addWidget(skillSlot,0,3);
+        if (heroSkillControl) layout->addWidget(heroSkillControl,1,1,1,3);
+        if (spellDelayControl) layout->addWidget(spellDelayControl,1,1,1,3);
         auto *actions=new QHBoxLayout;actions->setSpacing(3);
         actions->addWidget(minusButton);actions->addWidget(qtyLabel);actions->addWidget(plusButton);
         actions->addSpacing(4);actions->addWidget(upButton);actions->addWidget(downButton);actions->addWidget(removeButton);
-        layout->addLayout(actions,0,4);
+        layout->addLayout(actions,0,3);
 
         m_rowsLayout->addWidget(
             row

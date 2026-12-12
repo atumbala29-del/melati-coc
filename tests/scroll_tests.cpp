@@ -3,6 +3,7 @@
 #include "../src/widgets/ScrollStepDialog.h"
 #include "../src/pages/WallFlowPage.h"
 #include "../src/Theme.h"
+#include "../src/themes/TealGold.h"
 #include "../src/UiLanguage.h"
 #include <QApplication>
 #include <QCheckBox>
@@ -112,14 +113,14 @@ template<class T>T *child(QObject *o,const char *name){auto *p=o->findChild<T *>
 void uiTests(const QString &path,const QString &previews){
     QImage screen(1280,720,QImage::Format_RGB32);screen.fill(QColor("#E7F3E9"));auto capture=[&](QString *){return screen;};QStringList roles{"builder","wall_item","close_popup"};
     auto original=WallFlowStore::defaults().at(3).toObject();original["label"]="Keep label";original["unknown"]="keep";
-    ScrollStepDialog dialog(original,roles,capture);dialog.setStyleSheet(Theme::styleFor(true));dialog.show();QApplication::processEvents();child<QPushButton>(&dialog,"ScrollCapture")->click();
+    ScrollStepDialog dialog(original,roles,capture);dialog.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());dialog.show();QApplication::processEvents();child<QPushButton>(&dialog,"ScrollCapture")->click();
     check(child<QLabel>(&dialog,"ScrollCoordinates")->text().contains("1280"),"actual pixel preview");auto *buttons=dialog.findChild<QDialogButtonBox *>();check(buttons!=nullptr,"Save and Cancel present");
     child<QDoubleSpinBox>(&dialog,"ScrollDistance")->setValue(90);check(!buttons->button(QDialogButtonBox::Save)->isEnabled(),"invalid path disables Save");
     child<QDoubleSpinBox>(&dialog,"ScrollDistance")->setValue(30);child<QDoubleSpinBox>(&dialog,"ScrollX")->setValue(62);child<QSpinBox>(&dialog,"ScrollDuration")->setValue(850);child<QSpinBox>(&dialog,"ScrollCount")->setValue(4);child<QSpinBox>(&dialog,"ScrollSettle")->setValue(750);QApplication::processEvents();
     check(buttons->button(QDialogButtonBox::Save)->isEnabled(),"valid path enables Save");check(dialog.findChild<QScrollArea *>()->horizontalScrollBar()->maximum()==0,"editor no horizontal clipping");check(dialog.grab().save(previews+"/scroll_editor.png"),"save native editor preview");
     buttons->button(QDialogButtonBox::Save)->click();auto edited=dialog.resultStep();check(edited["x_percent"]==62&&edited["distance_percent"]==30&&edited["duration_ms"]==850&&edited["count"]==4&&edited["settle_ms"]==750,"editor saves all values");check(edited["unknown"]=="keep"&&edited["label"]=="Keep label"&&edited["until_role"]=="wall_item","editor preserves metadata");
     ScrollStepDialog cancel(original,roles,capture);cancel.reject();check(cancel.resultStep().isEmpty(),"Cancel returns no changes");
-    WallFlowPage page(path,roles,capture);page.setStyleSheet(Theme::styleFor(true));page.resize(570,380);page.show();QApplication::processEvents();auto *tree=child<QTreeWidget>(&page,"WallSteps");check(tree->topLevelItemCount()==8,"wall rows load");
+    WallFlowPage page(path,roles,capture);page.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());page.resize(570,380);page.show();QApplication::processEvents();auto *tree=child<QTreeWidget>(&page,"WallSteps");check(tree->topLevelItemCount()==8,"wall rows load");
     tree->setCurrentItem(tree->topLevelItem(6));
     QTimer::singleShot(0,[&](){auto *d=qobject_cast<QDialog *>(QApplication::activeModalWidget());check(d&&d->objectName()=="WallActionDialog","optional close editor opens");check(child<QCheckBox>(d,"WallOptional")->isChecked(),"optional value restored");d->accept();});
     child<QPushButton>(&page,"WallEdit")->click();check(WallFlowStore::load(path)["steps"].toArray()[6].toObject()["skippable"].toBool(),"editing close retains optional flag");

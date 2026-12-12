@@ -6,6 +6,12 @@
 #include <QFile>
 #include <QFrame>
 #include <QHash>
+#include <QHBoxLayout>
+#include <QDialog>
+#include <QGridLayout>
+#include <QResizeEvent>
+#include <QScreen>
+#include <QScrollArea>
 #include <QIcon>
 #include <QLabel>
 #include <QPainter>
@@ -60,6 +66,140 @@ inline QLabel *label(const QString &text, const char *role, QWidget *parent = nu
     w->setTextFormat(Qt::PlainText);
     return w;
 }
+// The viewport can be narrower than the window because of the sidebar.
+// Reflow only at a breakpoint, keeping the same controls and connections.
+class CardGrid final : public QGridLayout
+{
+public:
+    explicit CardGrid(QWidget *viewport, int breakpoint = 640) : m_breakpoint(breakpoint)
+    {
+        viewport->installEventFilter(this);
+    }
+
+    void addWidget(QWidget *card, int weight)
+    {
+        const int col = int(m_cards.size());
+        m_cards.append({card,weight});
+        QGridLayout::addWidget(card,0,col);
+        setColumnStretch(col,weight);
+    }
+
+protected:
+    bool eventFilter(QObject *source, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize) {
+            const bool compact = static_cast<QResizeEvent *>(event)->size().width() < m_breakpoint;
+            if (compact != m_compact) {
+                m_compact = compact;
+                const int count = int(m_cards.size());
+                const int columns = compact ? qMax(1,count/2) : count;
+                for (int i=0; i<count; ++i) {
+                    removeWidget(m_cards[i].first);
+                    setColumnStretch(i,0);
+                }
+                for (int i=0; i<count; ++i) {
+                    QGridLayout::addWidget(m_cards[i].first,i/columns,i%columns);
+                    setColumnStretch(i%columns,compact ? 1 : m_cards[i].second);
+                }
+            }
+        }
+        return QGridLayout::eventFilter(source,event);
+    }
+private:
+    QList<QPair<QWidget *,int>> m_cards;
+    int m_breakpoint;
+    bool m_compact = false;
+};
+
+// Use the same title rhythm on every page. Keeping the header outside the
+// scroller preserves the active profile or tool selection on long forms.
+inline QHBoxLayout *pageHeader(QVBoxLayout *page, const QString &title, const QString &subtitle)
+{
+    page->setContentsMargins(13,12,12,10);
+    page->setSpacing(10);
+    auto *header = new QHBoxLayout;
+    header->setSpacing(9);
+    auto *accent = new QFrame;
+    accent->setObjectName("TgHeadingAccent");
+    accent->setFixedSize(4,21);
+    header->addWidget(accent,0,Qt::AlignTop);
+    auto *copy = new QVBoxLayout;
+    copy->setSpacing(3);
+    copy->addWidget(label(title,"DashboardHeading"));
+    auto *description = label(subtitle,"DashboardSubtext");
+    description->setWordWrap(true);
+    copy->addWidget(description);
+    header->addLayout(copy,1);
+    page->addLayout(header);
+    return header;
+}
+
+inline QLabel *glyph(const QString &name, int size = 18, const QColor &color = QColor("#70E9DE"))
+{
+    auto *image = new QLabel;
+    image->setProperty("uiLiteral",true);
+    image->setFixedSize(size,size);
+    image->setPixmap(icon(name,color).pixmap(size,size));
+    return image;
+}
+
+inline QHBoxLayout *section(QVBoxLayout *layout, const QString &name, const QString &title)
+{
+    auto *row = new QHBoxLayout;
+    row->setSpacing(7);
+    row->addWidget(glyph(name));
+    auto *text = label(title,"TgSection");
+    text->setWordWrap(true);
+    row->addWidget(text,1);
+    layout->addLayout(row);
+    return row;
+}
+
+inline QFrame *badge(const QString &iconName, const QString &text, QLabel **value = nullptr)
+{
+    auto *pill = new QFrame;
+    pill->setObjectName("TgProfilePill");
+    auto *row = new QHBoxLayout(pill);
+    row->setContentsMargins(9,5,9,5);
+    row->setSpacing(6);
+    row->addWidget(glyph(iconName,14,QColor("#F8DB83")));
+    auto *caption = label(text,"DashboardContextValue");
+    row->addWidget(caption);
+    if (value) {
+        caption->setProperty("uiLiteral",true);
+        *value = caption;
+    }
+    return pill;
+}
+
+inline void setShortText(QLabel *target, const QString &text, int pixels)
+{
+    target->setToolTip(text);
+    target->setText(target->fontMetrics().elidedText(text,Qt::ElideRight,pixels));
+}
+
+inline QScrollArea *scroll(QWidget *body)
+{
+    auto *area = new QScrollArea;
+    area->setFrameShape(QFrame::NoFrame);
+    area->setWidgetResizable(true);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    area->setWidget(body);
+    return area;
+}
+
+inline void dialogHeader(QDialog *dialog, QVBoxLayout *layout, const QString &symbol,
+                         const QString &title = {})
+{
+    layout->setContentsMargins(14,12,14,12);
+    layout->setSpacing(9);
+    section(layout,symbol,title.isEmpty()?dialog->windowTitle():title);
+    if (auto *screen = dialog->screen()) {
+        const QSize available = screen->availableGeometry().size() - QSize(32,64);
+        dialog->resize(dialog->size().boundedTo(available));
+    }
+}
+
 inline QPushButton *button(const QString &text, const QString &variant,
                            const QString &iconName = {}, QWidget *parent = nullptr) {
     auto *b = new QPushButton(text,parent);

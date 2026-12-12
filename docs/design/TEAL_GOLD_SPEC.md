@@ -1,6 +1,28 @@
 # Melati Teal Gold — approved reference preparation
 
-Status: phase 1 native shell and Dashboard implemented; awaiting local build and screenshot comparison. Reference is the user's approved teal/gold Dashboard mockup (1448 × 1086), not the other two concepts. Target visual similarity >=98% is an acceptance goal, not a measured result.
+The native Teal Gold design covers the shell, all six pages, all twelve Tools sections and the related dialogs. The approved Dashboard mockup is 1448 × 1086. Its 98% similarity target still needs a Windows screenshot comparison.
+
+## Native previews
+
+These captures show the Developer Offline application at 1024 × 740 with Qt 6.8.2 on Linux. They use two synthetic profiles, local UI glyphs as example assets, and idle sessions. Click any image to inspect it at full size.
+
+| Dashboard | Configuration |
+|---|---|
+| ![Dashboard](../../preview/teal_gold_20261212/dashboard.png) | ![Configuration](../../preview/teal_gold_20261212/configuration.png) |
+| **Lineup** | **Tools · Visual Assets** |
+| ![Lineup](../../preview/teal_gold_20261212/lineup.png) | ![Visual Assets](../../preview/teal_gold_20261212/tools.png) |
+| **Log** | **Instances** |
+| ![Log](../../preview/teal_gold_20261212/log.png) | ![Instances](../../preview/teal_gold_20261212/instances.png) |
+
+### Compact layout
+
+The layout responds to the space left after the sidebar. At 740 × 520 the Dashboard overview wraps into two columns and the lower cards stack. Lineup keeps each hero's trigger, clicks and delay on a second row. Tools keeps the section selector and scope visible while the selected panel scrolls. The two instance controls remain side by side.
+
+| Lineup at 740 × 520 | Tools · Timing at 740 × 520 |
+|---|---|
+| ![Compact lineup](../../preview/teal_gold_20261212/lineup_compact.png) | ![Compact timing](../../preview/teal_gold_20261212/timing_compact.png) |
+
+The native layout tests exercise the real navigation buttons, ID/EN language changes, Tools section IDs, automation tabs, log states and numeric controls. Separate offscreen captures use Qt scale factors 1, 1.25 and 1.5. Windows font rendering, monitor DPI changes and MEmu behavior still need local validation.
 
 ## Geometry
 
@@ -31,7 +53,7 @@ Reuse current signal connections and data bindings. Never change DashboardData, 
 4. Verify every existing action and profile round-trip before removing legacy layout. Keep rollback via git commit.
 5. Local build with BUILD_DEVELOPER_OFFLINE.bat; screenshot at 100%, 125%, 150% DPI, reference size and compact size. No cloud build.
 
-## Acceptance checklist (not yet run)
+## Remaining Windows acceptance checks
 - Compare same-size screenshot with reference; align window bounds, use identical deterministic data for visual testing, mask only dynamic data/OS chrome explicitly. Report geometry error, color differences and SSIM (if installed), not an invented percent. Visual target >=0.98 SSIM on agreed static regions plus manual inspection; that metric is not a guarantee of usability.
 - Verify normal, hovered, pressed, selected, focus, disabled and both toggles; keyboard navigation and EN/ID.
 - Start/stop/attack/flow, profile add/load/save/delete/autosave, all settings, two independent instances, runtime edit locks, recovery and statistics.

@@ -82,10 +82,16 @@ private:
     RuntimeEngine *m_primaryRuntime = nullptr;
     RuntimeEngine *m_secondaryRuntime = nullptr;
     QComboBox *m_secondaryProfile = nullptr;
-    QLabel *m_primarySummary = nullptr;
-    QLabel *m_secondarySummary = nullptr;
-    QLabel *m_primaryCounts = nullptr;
-    QLabel *m_secondaryCounts = nullptr;
+    struct InstanceView {
+        QLabel *profile = nullptr;
+        QLabel *status = nullptr;
+        QLabel *port = nullptr;
+        QLabel *session = nullptr;
+        QLabel *attacks = nullptr;
+        QLabel *walls = nullptr;
+        QLabel *recoveries = nullptr;
+    };
+    InstanceView m_primaryView, m_secondaryView;
     QLabel *m_systemPerformance = nullptr;
     QPlainTextEdit *m_secondaryLog = nullptr;
     QPushButton *m_startPrimary = nullptr;

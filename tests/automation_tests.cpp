@@ -10,14 +10,20 @@
 #include "../src/core/WallFlowStore.h"
 #include "../src/pages/AutomationPage.h"
 #include "../src/pages/DashboardPage.h"
+#include "../src/pages/LineupPage.h"
 #include "../src/pages/ConfigPage.h"
 #include "../src/widgets/ToggleSwitch.h"
 #include "../src/widgets/AutomationStepsEditor.h"
 #include "../src/MainWindow.h"
 #include "../src/Theme.h"
+#include "../src/themes/TealGold.h"
 #include "../src/UiLanguage.h"
 #include <QApplication>
+#include <QButtonGroup>
 #include <QCheckBox>
+#include <QPlainTextEdit>
+#include <QSpinBox>
+#include <QStackedWidget>
 #include <QToolButton>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -27,6 +33,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -194,6 +201,95 @@ void coreTests()
     check(WallFlowStore::validate({}),"empty Wall remains disabled");
 }
 
+// Exercise the real sidebar and section picker. No ADB connection or runtime is started.
+void pageLayoutTests(MainWindow &window)
+{
+    const QList<QByteArray> pages{"DashboardV2","ConfigPage","LineupPage","ToolsPage","LogPage","InstancesPage"};
+    const auto buttons = window.findChildren<QToolButton *>("DesktopNavButton");
+    check(buttons.size()==pages.size(), "one sidebar button per page");
+    auto *navigation = buttons.first()->group();
+    auto *picker = child<QComboBox>(&window,"ToolsSectionPicker");
+    auto *stack = child<QStackedWidget>(&window,"ToolsContent");
+    auto *tabs = child<QTabWidget>(&window,"AutomationTabs");
+    check(navigation && picker->count()==12 && stack->count()==12, "all Tools sections accessible");
+
+    LineupItem hero, spell;
+    hero.type="HERO";
+    hero.category="heroes";
+    hero.heroSkillClicks=3;
+    spell.type="SPELL";
+    spell.category="spells";
+    spell.spellDelaySeconds=1.5;
+    child<LineupPage>(&window,"LineupPage")->setData({hero,spell});
+
+    auto checkViewport = [&window](const QSize &size) {
+        // Reflow on resize can also change the viewport when its scrollbar appears.
+        for (int i=0; i<3; ++i) QApplication::processEvents();
+        check(window.size()==size, "page does not force a larger window");
+        for (auto *area : window.findChildren<QScrollArea *>()) {
+            if (area->isVisible())
+                check(area->horizontalScrollBar()->maximum()==0, "visible page fits horizontally");
+        }
+    };
+    for (int language : {0,1}) {
+        child<QComboBox>(&window,"LanguageCombo")->setCurrentIndex(language);
+        check(UiLanguage::isEnglish()==(language==1), "sidebar language switch");
+        for (const QSize size : {QSize(740,520),QSize(1024,740)}) {
+            window.resize(size);
+            for (int i=0; i<pages.size(); ++i) {
+                auto *button = navigation->button(i);
+                check(button && button->isEnabled(), "page is reachable");
+                button->click();
+                checkViewport(size);
+                auto *page = child<QWidget>(&window,pages.at(i).constData());
+                check(button->isChecked() && page->isVisible(), "sidebar opens the correct page");
+                check(child<QLabel>(page,"DashboardHeading")->isVisible(), "page title visible");
+                if (i==2) {
+                    auto *clicks = child<QSpinBox>(page,"LineupHeroClicksSpin");
+                    auto *delay = child<QDoubleSpinBox>(page,"LineupSpellDelaySpin");
+                    check(clicks->isVisible() && clicks->value()==3 && clicks->height()>=25, "hero click control fits");
+                    check(delay->isVisible() && delay->value()==1.5 && delay->height()>=25, "spell delay control fits");
+                } else if (i==3) {
+                    for (int id=0; id<stack->count(); ++id) {
+                        picker->setCurrentIndex(picker->findData(id));
+                        checkViewport(size);
+                        check(stack->currentIndex()==id && stack->currentWidget()->isVisible(), "Tools section ID mapping");
+                        if (id!=11) continue;
+                        for (int tab=0; tab<tabs->count(); ++tab) {
+                            tabs->setCurrentIndex(tab);
+                            checkViewport(size);
+                            check(!child<QDoubleSpinBox>(page,"Policy_zoom_start_radius")->isVisible() &&
+                                  !child<QDoubleSpinBox>(page,"Policy_zoom_end_radius")->isVisible(),
+                                  "hidden legacy values never cover automation tabs");
+                        }
+                    }
+                } else if (i==4) {
+                    auto *pause=child<QPushButton>(page,"PauseLog");
+                    auto *search=child<QLineEdit>(page,"LogSearch");
+                    auto *message=child<QLabel>(page,"LogEmptyMessage");
+                    search->setText("missing entry");
+                    check(message->isVisible() && message->text()==UiLanguage::translate("Tidak ada log yang cocok dengan filter."),
+                          "no matches has its own empty state");
+                    search->clear();
+                    pause->click();
+                    check(pause->isChecked() && message->text()==UiLanguage::translate("Tampilan log dijeda."), "log pause works");
+                    pause->click();
+                    auto *log=child<QPlainTextEdit>(page,"RuntimeLog");
+                    check(!pause->isChecked() && log->isReadOnly() && log->maximumBlockCount()==4000, "bounded primary log resumes");
+                } else if (i==5) {
+                    auto *log=child<QPlainTextEdit>(page,"SecondaryLog");
+                    check(log->isVisible() && log->isReadOnly() && log->maximumBlockCount()==1500, "bounded second log visible");
+                    auto *message=child<QLabel>(log,"LogEmptyMessage");
+                    log->appendPlainText("fixture");
+                    check(!message->isVisible() && log->toPlainText()=="fixture", "first entry hides the empty state");
+                    log->clear();
+                    check(message->isVisible() && log->toPlainText().isEmpty(), "clearing restores empty state outside the log");
+                }
+            }
+        }
+    }
+}
+
 void uiAndOcrTests(const QString &out)
 {
     // The harness must run from its own fixture directory, never a user installation.
@@ -201,6 +297,8 @@ void uiAndOcrTests(const QString &out)
     ProfileManager profiles;AssetLibrary assets;
     auto config=profiles.loadConfig();config.resolution="1280x720";
     config.automation=AutomationConfig::normalized({{"max_restarts",2},{"unknown","keep"}});
+    check(profiles.saveToolsAutomation(config.automation),"global Tools fixture saved before loading the editor");
+    config.automation["max_restarts"] = 8; // profile saves must not overwrite global policy
     DashboardData dashboard;dashboard.upgradeBuilding=true;dashboard.upgradeHero=true;dashboard.upgradeTroops=true;
     check(profiles.saveProfile("Automation fixture",config,dashboard,{}),"profile fixture save");check(profiles.setActiveProfile("Automation fixture"),"profile fixture active");
     check(profiles.loadDashboard().upgradeBuilding&&profiles.loadDashboard().upgradeHero&&profiles.loadDashboard().upgradeTroops&&profiles.loadDashboard().upgradeWall,"four toggles persisted");
@@ -222,8 +320,8 @@ void uiAndOcrTests(const QString &out)
     check(!WorkerReader::read(counter,QImage{},&assets,&vision,&ocr).ready(),"missing screenshot blocks worker gate");
     check(!WorkerReader::read(counter,screenFor(""),&assets,&vision,&ocr).ready(),"blank counter blocks worker gate");
     auto missing=counter;missing["asset_id"]="absent";check(!WorkerReader::read(missing,screenFor("1/6"),&assets,&vision,&ocr).ready(),"missing worker asset blocks gate");
-    config=profiles.loadConfig();config.automation["builder"]=counter;auto a=targetFixture(id);a["name"]="Building fixture";auto b=a;b["name"]="Second fixture";config.automation["plans"]=QJsonObject{{"building",QJsonArray{a,b}}};check(profiles.saveConfig(config),"target plans saved");
-    AutomationPage page(&profiles,&assets,&vision,&ocr);page.setStyleSheet(Theme::styleFor(true));page.resize(590,420);page.show();QApplication::processEvents();
+    config=profiles.loadConfig();config.automation["builder"]=counter;auto a=targetFixture(id);a["name"]="Building fixture";auto b=a;b["name"]="Second fixture";config.automation["plans"]=QJsonObject{{"building",QJsonArray{a,b}}};check(profiles.saveToolsAutomation(config.automation),"shared target plans saved");
+    AutomationPage page(&profiles,&assets,&vision,&ocr);page.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());page.resize(590,420);page.show();QApplication::processEvents();
     auto *workerToggle=child<QCheckBox>(&page,"CheckWorkerBeforeUpgrade");
     check(workerToggle->isChecked(),"Worker toggle defaults to ON in existing profiles");
     workerToggle->setChecked(false);
@@ -263,17 +361,26 @@ void uiAndOcrTests(const QString &out)
     child<QDoubleSpinBox>(&page,"Policy_max_restarts")->setValue(4);child<QPushButton>(&page,"AutomationSave")->click();check(profiles.loadConfig().automation["max_restarts"]==4&&profiles.loadConfig().automation["unknown"]=="keep","policy edit persisted with metadata");
     child<QDoubleSpinBox>(&page,"Policy_wall_check_attacks")->setValue(5);
     auto *zoomPicker=child<QComboBox>(&page,"ZoomMethod");
-    check(zoomPicker->count()==1 && zoomPicker->currentData()=="MEMU" && !zoomPicker->isEnabled(),
-          "Zoom UI offers only supported MEmu native mode");
-    check(!page.findChild<QPushButton *>("ZoomPickPoint"),
-          "unsupported visual pinch selector removed");
+    check(zoomPicker->count()==3 && zoomPicker->currentData()=="MEMU" && zoomPicker->isEnabled(),
+          "Zoom supports three methods and defaults to native MEmu");
+    tabs->setCurrentIndex(1);
+    auto *point = child<QPushButton>(&page,"ZoomSelectPoint");
+    auto *pinch = child<QPushButton>(&page,"ZoomSelectPinch");
+    check(!point->isVisible() && !pinch->isVisible(),"native zoom has no manual selectors");
+    zoomPicker->setCurrentIndex(zoomPicker->findData("MEMU_WHEEL"));
+    check(point->isVisible() && !pinch->isVisible(),"wheel exposes only a center selector");
+    zoomPicker->setCurrentIndex(zoomPicker->findData("CUSTOM_PINCH"));
+    check(!point->isVisible() && pinch->isVisible(),"pinch exposes only a four-point selector");
+    zoomPicker->setCurrentIndex(zoomPicker->findData("MEMU"));
+    for (const auto *key : {"Policy_zoom_start_radius","Policy_zoom_end_radius"})
+        check(child<QDoubleSpinBox>(&page,key)->isHidden(),"migration fields cannot cover the title");
     child<QDoubleSpinBox>(&page,"Policy_zoom_steps")->setValue(4);
     child<QDoubleSpinBox>(&page,"Policy_zoom_step_delay_ms")->setValue(100);
     child<QPushButton>(&page,"AutomationSave")->click();
     const auto updatedAutomation=profiles.loadConfig().automation;
     check(updatedAutomation["wall_check_attacks"]==5 && updatedAutomation["zoom_method"]=="MEMU"
           &&updatedAutomation["zoom_steps"]==4 &&updatedAutomation["zoom_step_delay_ms"]==100,
-          "native zoom settings and resource schedule persist per profile");
+          "native zoom settings and resource schedule persist in Tools");
     check(tabs->tabText(1)=="Zoom Out","native Zoom Out has its own tab");
     child<QPushButton>(&page,"ZoomResetDefault")->click();
     const auto resetAutomation=profiles.loadConfig().automation;
@@ -284,7 +391,7 @@ void uiAndOcrTests(const QString &out)
           "Zoom reset restores and persists native MEmu defaults");
     page.setRuntimeRunning(true);check(!child<QPushButton>(&page,"AutomationSave")->isEnabled()&&!tabs->isEnabled(),"automation controls locked while running");page.setRuntimeRunning(false);check(tabs->isEnabled(),"automation unlocks after Stop");
     for(int i=0;i<tabs->count();++i){tabs->setCurrentIndex(i);QApplication::processEvents();check(page.width()==590,"automation remains compact");check(page.grab().save(out+QString("/automation_tab_%1.png").arg(i)),"native automation preview saved");for(auto *sc:page.findChildren<QScrollArea *>())if(sc->isVisible())check(sc->horizontalScrollBar()->maximum()==0,"automation fits without horizontal scroll");}
-    DashboardPage dashboardPage(&profiles,&assets);dashboardPage.setStyleSheet(Theme::styleFor(true));dashboardPage.resize(590,450);dashboardPage.show();QApplication::processEvents();
+    DashboardPage dashboardPage(&profiles,&assets);dashboardPage.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());dashboardPage.resize(590,450);dashboardPage.show();QApplication::processEvents();
     bool hasLegacyWallSwitch=false;
     for (auto *toggle : dashboardPage.findChildren<ToggleSwitch *>())
         hasLegacyWallSwitch |= toggle->accessibleName()==QStringLiteral("Upgrade Wall Banyak");
@@ -297,29 +404,33 @@ void uiAndOcrTests(const QString &out)
     auto *rankButton=child<QPushButton>(&dashboardPage,"DashboardModeRank");
     auto *autoUpgradeButton=child<QPushButton>(&dashboardPage,"DashboardModeUpgradeFarm");
     auto *afterRankUpgrade=child<QPushButton>(&dashboardPage,"DashboardAfterUpgrade");
-    check(upgradeTargetsCard->isVisible() && !rankContinuation->isVisible(),
-          "Dashboard 2.0 shows auto upgrade targets only for upgrade mode");
+    check(upgradeTargetsCard->isVisible() && upgradeTargetsCard->isEnabled() &&
+          rankContinuation->isVisible() && !afterRankUpgrade->isEnabled(),
+          "upgrade mode keeps both panels visible and disables rank continuation");
     farmOnlyButton->click();QApplication::processEvents();
-    check(!upgradeTargetsCard->isVisible() && !rankContinuation->isVisible() &&
-          profiles.loadDashboard().mode=="FARM ONLY", "Farm Only hides upgrade controls without deleting settings");
+    check(upgradeTargetsCard->isVisible() && !upgradeTargetsCard->isEnabled() &&
+          rankContinuation->isVisible() && !afterRankUpgrade->isEnabled() &&
+          profiles.loadDashboard().mode=="FARM ONLY", "farm mode leaves settings visible and read-only");
     rankButton->click();QApplication::processEvents();
-    check(rankContinuation->isVisible() && !upgradeTargetsCard->isVisible(),
-          "Rank mode shows only contextual rank continuation settings");
+    check(rankContinuation->isVisible() && afterRankUpgrade->isEnabled() &&
+          upgradeTargetsCard->isVisible() && !upgradeTargetsCard->isEnabled(),
+          "rank continuation is editable in rank mode");
     afterRankUpgrade->click();QApplication::processEvents();
-    check(upgradeTargetsCard->isVisible() &&
-          profiles.loadDashboard().rankCompletedNextMode=="UPGRADE + FARM",
-          "Rank continuation reveals upgrade targets and persists mode");
+    check(upgradeTargetsCard->isEnabled() && profiles.loadDashboard().rankCompletedNextMode=="UPGRADE + FARM",
+          "rank continuation enables targets and persists mode");
     autoUpgradeButton->click();QApplication::processEvents();
-    check(upgradeTargetsCard->isVisible() && !rankContinuation->isVisible() &&
-          profiles.loadDashboard().mode=="UPGRADE + FARM",
-          "Mode controls return to upgrade farm without changing existing data keys");
+    check(upgradeTargetsCard->isEnabled() && rankContinuation->isVisible() &&
+          !afterRankUpgrade->isEnabled() && profiles.loadDashboard().mode=="UPGRADE + FARM",
+          "returning to upgrade mode preserves the profile keys");
     auto *advance=child<QPushButton>(&dashboardPage,"DashDisclosure");
     auto *advancePanel=child<QWidget>(&dashboardPage,"DashboardAdvancedPanel");
-    check(!advancePanel->isVisible(),"Advanced settings start collapsed");
+    check(advancePanel->isVisible(),"Teal Gold opens with advanced settings visible");
+    const auto savedDashboard = profiles.loadDashboard();
     advance->click();QApplication::processEvents();
-    check(advancePanel->isVisible(),"Advanced settings reveal existing spell/event/popup settings");
+    check(!advancePanel->isVisible(),"advanced controls collapse");
     advance->click();QApplication::processEvents();
-    check(!advancePanel->isVisible(),"Advanced settings collapse without altering profile");
+    check(advancePanel->isVisible() && profiles.loadDashboard().eventAfterReturnHome==savedDashboard.eventAfterReturnHome,
+          "reopening advanced controls retains profile settings");
 
     check(child<ToggleSwitch>(&dashboardPage,"UpgradeTroopsToggle")->isChecked(),"dashboard research toggle loaded");child<ToggleSwitch>(&dashboardPage,"UpgradeHeroToggle")->click();check(!profiles.loadDashboard().upgradeHero,"dashboard toggle autosaves");
     const quint64 wallTotalBefore=child<QLabel>(&dashboardPage,"SessionWallCount")->text().toULongLong();
@@ -357,6 +468,7 @@ void uiAndOcrTests(const QString &out)
     check(main.findChild<QWidget *>("AutomationPage")->isVisible(),"Tools navigation actually shows automation");
     check(main.grab().save(out+"/window_automation_en.png"),"full automation preview");
     child<QComboBox>(&main,"LanguageCombo")->setCurrentIndex(0);QApplication::processEvents();check(main.grab().save(out+"/window_automation_id.png"),"Indonesian full automation preview");
+    pageLayoutTests(main);
     main.close();
 }
 void upgradePriceTests(const QString &out)
@@ -547,8 +659,8 @@ void upgradePriceTests(const QString &out)
     check(moved.save(out+"/moving_price_fixture.png"),"moving-button regression frame saved");
     auto cfg=profiles.loadConfig();cfg.automation["price_red_percent"]=7.2;
     cfg.automation["upgrade_more_gold_cost_rect"]=manual;
-    check(profiles.saveConfig(cfg)&&profiles.loadConfig().automation["price_red_percent"]==7.2&&
-        AutomationConfig::upgradeMoreCostRect(profiles.loadConfig().automation,"gold")==manual,"price crop and thresholds persist per profile");
+    check(profiles.saveToolsAutomation(cfg.automation)&&profiles.loadConfig().automation["price_red_percent"]==7.2&&
+        AutomationConfig::upgradeMoreCostRect(profiles.loadConfig().automation,"gold")==manual,"price crop and thresholds persist across profiles");
 }
 
 int main(int argc,char **argv)

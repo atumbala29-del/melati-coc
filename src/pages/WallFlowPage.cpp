@@ -1,4 +1,5 @@
 #include "WallFlowPage.h"
+#include "../themes/TealGold.h"
 #include "../core/WallFlowStore.h"
 #include "../core/ScrollStep.h"
 #include "../widgets/Studio.h"
@@ -19,7 +20,7 @@ WallFlowPage::WallFlowPage(const QString &path,const QStringList &roles,ScrollSt
 {
     setObjectName("WallFlowPage");
     auto *layout=new QVBoxLayout(this);layout->setContentsMargins(8,8,8,8);layout->setSpacing(6);
-    layout->addWidget(Studio::label(t("Flow Wall"),"CardTitle"));
+    TealGold::section(layout,"wall",t("Flow Wall"));
     auto *hint=Studio::label(t("Urutan: cari Wall, pilih Wall, tutup popup, lalu upgrade. Berlaku untuk kedua mode."),"HintText");hint->setWordWrap(true);layout->addWidget(hint);
     m_actions=new QWidget;auto *bar=new QHBoxLayout(m_actions);bar->setContentsMargins(0,0,0,0);bar->setSpacing(4);
     auto *add=Studio::action(t("Tambah langkah"),Studio::Plus,"PrimaryButton");add->setObjectName("WallAdd");
@@ -30,6 +31,7 @@ WallFlowPage::WallFlowPage(const QString &path,const QStringList &roles,ScrollSt
     auto *reset=new QPushButton(t("Reset"));reset->setObjectName("WallReset");
     for(auto *b:{add,editButton,up,down,remove,reset})bar->addWidget(b);bar->addStretch();layout->addWidget(m_actions);
     m_tree=new QTreeWidget;m_tree->setObjectName("WallSteps");m_tree->setRootIsDecorated(false);m_tree->setColumnCount(2);
+    m_tree->setAlternatingRowColors(true);
     m_tree->setHeaderLabels({t("Langkah"),t("Pengaturan")});m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tree->setTextElideMode(Qt::ElideNone);m_tree->header()->setSectionResizeMode(0,QHeaderView::ResizeToContents);m_tree->header()->setSectionResizeMode(1,QHeaderView::Stretch);
     layout->addWidget(m_tree,1);
@@ -84,6 +86,8 @@ void WallFlowPage::edit(int index)
     auto root=m_root;auto steps=root["steps"].toArray();QJsonObject step=index>=0?steps[index].toObject():QJsonObject{{"action","SCROLL"}};
     if(index<0||!ScrollStep::isScroll(step["action"].toString())) {
         QDialog dialog(this);dialog.setObjectName("WallActionDialog");dialog.setWindowTitle(t("Langkah Wall"));auto *v=new QVBoxLayout(&dialog);
+        dialog.resize(370,260);
+        TealGold::dialogHeader(&dialog,v,"wall");
         auto *action=new Studio::ComboBox;action->setObjectName("WallAction");action->addItems({"SCROLL","CLICK_ROLE","WAIT","CHECK_WORKER"});action->setCurrentText(step["action"].toString());v->addWidget(action);
         auto *role=new Studio::ComboBox;role->setObjectName("WallRole");role->addItems(m_roles);role->setCurrentText(step["role"].toString("builder"));v->addWidget(role);
         auto *caption=new QLabel;v->addWidget(caption);auto *value=new QDoubleSpinBox;value->setObjectName("WallValue");value->setValue(step["value"].toDouble(1));v->addWidget(value);

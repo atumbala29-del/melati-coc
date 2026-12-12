@@ -1,4 +1,5 @@
 #include "ZoomCaptureDialog.h"
+#include "../themes/TealGold.h"
 #include "../core/AutomationConfig.h"
 #include "../core/VisionEngine.h"
 #include "../core/ZoomStep.h"
@@ -24,7 +25,7 @@ QString trZoom(const char *s) { return UiLanguage::translate(QString::fromUtf8(s
 class ZoomScreenshotView final : public QWidget {
 public:
     explicit ZoomScreenshotView(QWidget *parent=nullptr):QWidget(parent) {
-        setMinimumSize(560,315);
+        setMinimumSize(400,195);
         setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
         setCursor(Qt::CrossCursor);
         setMouseTracking(true);
@@ -87,10 +88,9 @@ ZoomCaptureDialog::ZoomCaptureDialog(const QImage &initialCapture,const QJsonObj
     setModal(true);
     resize(1010,710);
     auto *layout=new QVBoxLayout(this);
-    layout->setContentsMargins(12,12,12,12);
-    layout->setSpacing(9);
+    TealGold::dialogHeader(this,layout,"target");
     auto *help=new QLabel(trZoom("Klik screenshot CoC untuk memilih pusat zoom. Tanda hijau menunjukkan titik input Ctrl + mouse wheel."));
-    help->setWordWrap(true);layout->addWidget(help);
+    help->setObjectName("HintText");help->setWordWrap(true);layout->addWidget(help);
     auto *view=new ZoomScreenshotView(this);
     view->setCapture(initialCapture);
     layout->addWidget(view,1);
@@ -100,7 +100,7 @@ ZoomCaptureDialog::ZoomCaptureDialog(const QImage &initialCapture,const QJsonObj
     auto *center=new QPushButton(trZoom("Titik tengah (50%, 50%)"));
     center->setObjectName("ZoomCenterDefault");
     buttons->addWidget(refresh);buttons->addWidget(center);buttons->addStretch();layout->addLayout(buttons);
-    auto *form=new QFormLayout;
+    auto *form=new QHBoxLayout;
     auto *x=new QDoubleSpinBox(this),*y=new QDoubleSpinBox(this);
     auto make=[&](QDoubleSpinBox *spin,const QString &name,double min,double max,double value){
         spin->setObjectName(name);spin->setDecimals(0);spin->setRange(min,max);spin->setSingleStep(1);
@@ -108,10 +108,14 @@ ZoomCaptureDialog::ZoomCaptureDialog(const QImage &initialCapture,const QJsonObj
     };
     make(x,"ZoomCaptureX",5,95,AutomationConfig::number(current,"zoom_center_x"));
     make(y,"ZoomCaptureY",5,95,AutomationConfig::number(current,"zoom_center_y"));
-    form->addRow(trZoom("Titik X"),x);form->addRow(trZoom("Titik Y"),y);
+    form->addWidget(TealGold::label(trZoom("Titik X"),"FieldLabel"));
+    form->addWidget(x,1);
+    form->addSpacing(12);
+    form->addWidget(TealGold::label(trZoom("Titik Y"),"FieldLabel"));
+    form->addWidget(y,1);
     layout->addLayout(form);
     auto *notice=new QLabel(trZoom("Posisi custom memakai Ctrl + mouse wheel di jendela MEmu (Windows). Saat dijalankan, fokus dan kursor akan berpindah sementara. Uji dahulu satu langkah."));
-    notice->setWordWrap(true);layout->addWidget(notice);
+    notice->setObjectName("HintText");notice->setWordWrap(true);layout->addWidget(notice);
     auto *status=new QLabel;status->setObjectName("ZoomCaptureStatus");status->setWordWrap(true);layout->addWidget(status);
     auto *actions=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,this);
     actions->button(QDialogButtonBox::Save)->setText(trZoom("Gunakan titik zoom"));

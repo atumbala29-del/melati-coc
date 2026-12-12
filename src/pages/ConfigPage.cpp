@@ -1,7 +1,6 @@
 #include "ConfigPage.h"
 #include "../widgets/Studio.h"
-#include <QButtonGroup>
-#include <QStackedWidget>
+#include "../themes/TealGold.h"
 #include "../core/ProfileManager.h"
 
 #include <QComboBox>
@@ -31,41 +30,13 @@ protected:
     }
 };
 
-class NoWheelComboBox : public QComboBox
+void addField(QGridLayout *grid, int row, int column, const QString &text, QWidget *editor)
 {
-public:
-    using QComboBox::QComboBox;
-
-protected:
-    void wheelEvent(QWheelEvent *event) override
-    {
-        if (hasFocus())
-            QComboBox::wheelEvent(event);
-        else
-            event->ignore();
-    }
-};
-
-QFrame *makeCard()
-{
-    auto *card = new QFrame;
-    card->setObjectName("Card");
-    return card;
-}
-
-QLabel *makeFieldLabel(const QString &text)
-{
-    auto *label = new QLabel(text);
-    label->setObjectName("FieldLabel");
-    return label;
-}
-
-QVBoxLayout *makeCardLayout(QFrame *card)
-{
-    auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(8, 8, 8, 8);
-    layout->setSpacing(6);
-    return layout;
+    auto *caption = TealGold::label(text,"FieldLabel");
+    caption->setBuddy(editor);
+    grid->addWidget(caption,row,column);
+    grid->addWidget(editor,row+1,column);
+    grid->setColumnStretch(column,1);
 }
 
 NoWheelSpinBox *makeSpin(int minValue, int maxValue)
@@ -87,46 +58,90 @@ ConfigPage::ConfigPage(ProfileManager *profileManager, QWidget *parent)
 
 void ConfigPage::buildUi()
 {
-    auto *rootLayout=new QVBoxLayout(this);rootLayout->setContentsMargins(10,8,10,8);
-    auto *scroll=new QScrollArea;scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto *host=new QWidget;auto *pageLayout=new QVBoxLayout(host);pageLayout->setContentsMargins(0,0,0,0);pageLayout->setSpacing(8);
-    scroll->setWidget(host);rootLayout->addWidget(scroll);
-    auto *connection=makeCard();auto *connectionLayout=makeCardLayout(connection);
-    connectionLayout->addWidget(Studio::label(QStringLiteral("Koneksi Emulator"),"CardTitle"));
-    auto *adbRow=new QHBoxLayout;adbRow->setSpacing(6);
-    adbRow->addWidget(makeFieldLabel(QStringLiteral("ADB Path")));
-    m_adbPathEdit=new QLineEdit;m_adbPathEdit->setMinimumWidth(0);
-    auto *adbBrowse=new QPushButton(QStringLiteral("PILIH FILE"));adbBrowse->setObjectName("GhostButton");
-    adbRow->addWidget(m_adbPathEdit,1);adbRow->addWidget(adbBrowse);connectionLayout->addLayout(adbRow);
-    auto *device=new QHBoxLayout;device->setSpacing(6);
-    m_portSpin=makeSpin(1,65535);m_portSpin->setMaximumWidth(100);
-    m_resolutionCombo=new Studio::ComboBox;m_resolutionCombo->addItems({"1920x1080","1600x900","1366x768","1280x720"});
-    device->addWidget(makeFieldLabel(QStringLiteral("Port Emulator")));device->addWidget(m_portSpin);
-    device->addSpacing(14);device->addWidget(makeFieldLabel(QStringLiteral("Resolusi")));device->addWidget(m_resolutionCombo,1);
-    connectionLayout->addLayout(device);pageLayout->addWidget(connection);
+    setObjectName("ConfigPage");
+    auto *root = new QVBoxLayout(this);
+    auto *header = TealGold::pageHeader(root,"Pengaturan","Atur emulator dan batas bot.");
+    QLabel *profile = nullptr;
+    header->addWidget(TealGold::badge("profile",{},&profile),0,Qt::AlignTop);
+    if (m_profileManager) {
+        const auto showProfile = [profile](const QString &name) {
+            TealGold::setShortText(profile,name,155);
+        };
+        showProfile(m_profileManager->activeProfile());
+        connect(m_profileManager,&ProfileManager::activeProfileChanged,profile,showProfile);
+    }
 
-    auto *resources=new QHBoxLayout;resources->setSpacing(8);
-    const auto threshold=[&](const QString &title,const QString &hint,QSpinBox *&gold,QSpinBox *&elixir){
-        auto *card=makeCard();auto *layout=makeCardLayout(card);
-        auto *heading=Studio::label(title,"CardTitle");heading->setToolTip(hint);layout->addWidget(heading);
-        auto *grid=new QGridLayout;grid->setHorizontalSpacing(6);grid->setVerticalSpacing(5);grid->setColumnStretch(1,1);
-        gold=makeSpin(0,2000000000);elixir=makeSpin(0,2000000000);
-        grid->addWidget(makeFieldLabel(QStringLiteral("Minimum Gold")),0,0);grid->addWidget(gold,0,1);
-        grid->addWidget(makeFieldLabel(QStringLiteral("Minimum Elixir")),1,0);grid->addWidget(elixir,1,1);
-        layout->addLayout(grid);resources->addWidget(card,1);
+    auto *host = new QWidget;
+    auto *page = new QVBoxLayout(host);
+    page->setContentsMargins(0,0,0,0);
+    page->setSpacing(10);
+    root->addWidget(TealGold::scroll(host),1);
+
+    auto *connection = TealGold::card();
+    auto *device = static_cast<QVBoxLayout *>(connection->layout());
+    TealGold::section(device,"device","Koneksi Emulator");
+    auto *path = new QHBoxLayout;
+    m_adbPathEdit = new QLineEdit;
+    m_adbPathEdit->setObjectName("AdbPath");
+    auto *pathLabel = TealGold::label("ADB Path","FieldLabel");
+    pathLabel->setBuddy(m_adbPathEdit);
+    device->addWidget(pathLabel);
+    auto *adbBrowse = Studio::action("PILIH FILE",Studio::Folder);
+    path->addWidget(m_adbPathEdit,1);
+    path->addWidget(adbBrowse);
+    device->addLayout(path);
+    auto *connectionFields = new QGridLayout;
+    connectionFields->setHorizontalSpacing(14);
+    m_portSpin = makeSpin(1,65535);
+    m_resolutionCombo = new Studio::ComboBox;
+    m_resolutionCombo->addItems({"1920x1080","1600x900","1366x768","1280x720"});
+    addField(connectionFields,0,0,"Port Emulator",m_portSpin);
+    addField(connectionFields,0,1,"Resolusi",m_resolutionCombo);
+    device->addLayout(connectionFields);
+    page->addWidget(connection);
+
+    auto *resources = new QHBoxLayout;
+    resources->setSpacing(9);
+    const auto threshold = [resources](const QString &symbol, const QString &title,
+                                       const QString &hint,QSpinBox *&gold,QSpinBox *&elixir) {
+        auto *card = TealGold::card();
+        auto *layout = static_cast<QVBoxLayout *>(card->layout());
+        TealGold::section(layout,symbol,title);
+        layout->addWidget(Studio::label(hint,"HintText",true));
+        auto *grid = new QGridLayout;
+        grid->setHorizontalSpacing(9);
+        grid->setVerticalSpacing(6);
+        grid->setColumnStretch(1,1);
+        gold = makeSpin(0,2000000000);
+        elixir = makeSpin(0,2000000000);
+        const auto entry = [grid](int row,const QString &text,QSpinBox *input,const char *role) {
+            auto *caption = TealGold::label(text,role);
+            caption->setBuddy(input);
+            input->setAlignment(Qt::AlignRight);
+            grid->addWidget(caption,row,0);
+            grid->addWidget(input,row,1);
+        };
+        entry(0,"Minimum Gold",gold,"TgGoldLabel");
+        entry(1,"Minimum Elixir",elixir,"TgElixirLabel");
+        layout->addLayout(grid);
+        resources->addWidget(card,1);
     };
-    threshold(QStringLiteral("Batas Loot Farming"),QStringLiteral("Minimum loot untuk menyerang."),m_minLootGoldSpin,m_minLootElixirSpin);
-    threshold(QStringLiteral("Batas Upgrade Wall"),QStringLiteral("Minimum resource untuk upgrade wall."),m_minUpgradeGoldSpin,m_minUpgradeElixirSpin);
-    pageLayout->addLayout(resources);
-    auto *battle=makeCard();auto *battleLayout=makeCardLayout(battle);
-    battleLayout->addWidget(Studio::label(QStringLiteral("Pengaturan Battle"),"CardTitle"));
-    auto *grid=new QGridLayout;grid->setHorizontalSpacing(6);grid->setVerticalSpacing(5);
-    grid->setColumnStretch(1,1);grid->setColumnStretch(3,1);
-    m_extraClickSpin=makeSpin(0,999);m_surrenderTimeSpin=makeSpin(1,9999);
-    grid->addWidget(makeFieldLabel(QStringLiteral("Tambahan Klik")),0,0);grid->addWidget(m_extraClickSpin,0,1);
-    grid->addWidget(makeFieldLabel(QStringLiteral("Waktu Menyerah (detik)")),0,2);grid->addWidget(m_surrenderTimeSpin,0,3);
-    battleLayout->addLayout(grid);pageLayout->addWidget(battle);
-    pageLayout->addWidget(Studio::label(QStringLiteral("Preset mengikuti profil aktif."),"HintText"));pageLayout->addStretch();
+    threshold("target","Batas Loot Farming","Minimum loot untuk menyerang.",m_minLootGoldSpin,m_minLootElixirSpin);
+    threshold("wall","Batas Upgrade Wall","Minimum resource untuk upgrade wall.",m_minUpgradeGoldSpin,m_minUpgradeElixirSpin);
+    page->addLayout(resources);
+
+    auto *battle = TealGold::card();
+    auto *battleLayout = static_cast<QVBoxLayout *>(battle->layout());
+    TealGold::section(battleLayout,"attack","Pengaturan Battle");
+    auto *grid = new QGridLayout;
+    grid->setHorizontalSpacing(14);
+    m_extraClickSpin = makeSpin(0,999);
+    m_surrenderTimeSpin = makeSpin(1,9999);
+    addField(grid,0,0,"Tambahan Klik",m_extraClickSpin);
+    addField(grid,0,1,"Waktu Menyerah (detik)",m_surrenderTimeSpin);
+    battleLayout->addLayout(grid);
+    page->addWidget(battle);
+    page->addStretch();
 
     connect(adbBrowse, &QPushButton::clicked, this, [this]()
     {

@@ -1,4 +1,5 @@
 #include "LicenseDialog.h"
+#include "../themes/TealGold.h"
 
 #include "LicenseManager.h"
 #include "../UiLanguage.h"
@@ -60,7 +61,7 @@ LicenseDialog::LicenseDialog(
     setModal(true);
     setMinimumWidth(420);
     setMaximumWidth(500);
-    setStyleSheet(Theme::styleFor(true));
+    setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 14, 16, 14);
@@ -76,6 +77,7 @@ LicenseDialog::LicenseDialog(
     language->setCurrentIndex(UiLanguage::isEnglish() ? 1 : 0);
 
     auto *brandRow = new QHBoxLayout;
+    brandRow->addWidget(TealGold::glyph("license",20));
     brandRow->addWidget(brand);
     brandRow->addStretch();
     brandRow->addWidget(language);

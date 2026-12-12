@@ -77,6 +77,30 @@
 #include <windows.h>
 #endif
 
+namespace {
+// Keep empty states outside the document so copy, export and search only see real entries.
+QLabel *installLogEmptyState(QPlainTextEdit *log)
+{
+    auto *layout = new QVBoxLayout(log->viewport());
+    layout->setContentsMargins(4,4,4,4);
+    auto *panel = new QWidget;
+    panel->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto *body = new QVBoxLayout(panel);
+    body->setContentsMargins(0,0,0,0);
+    body->setSpacing(7);
+    body->addWidget(TealGold::glyph("log",27),0,Qt::AlignHCenter);
+    auto *message = TealGold::label("Belum ada log dalam sesi ini.","LogEmptyMessage");
+    message->setAlignment(Qt::AlignCenter);
+    body->addWidget(message);
+    layout->addWidget(panel,0,Qt::AlignCenter);
+    QObject::connect(log,&QPlainTextEdit::textChanged,panel,[log,panel]() {
+        const bool hasText = !log->document()->isEmpty();
+        if (panel->isHidden()!=hasText) panel->setHidden(hasText);
+    });
+    return message;
+}
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
@@ -263,36 +287,17 @@ MainWindow::MainWindow(QWidget *parent)
     pages->addWidget(lineupPage);
     pages->addWidget(toolsPage);
 
-    auto *logsPlaceholder =
-        new QWidget;
-
-    auto *logsLayout =
-        new QVBoxLayout(
-            logsPlaceholder
-        );
-
-    logsLayout->setContentsMargins(
-        10,
-        8,
-        10,
-        8
-    );
-
-    auto *logsTitle = new QLabel(QStringLiteral("Log Runtime"));
-    logsTitle->setObjectName("PageTitle");
-    logsLayout->setSpacing(6);
-    auto *logsSubtitle = new QLabel(
-        QStringLiteral("Cari, filter, atau ekspor log bot.")
-    );
-    logsSubtitle->setObjectName("PageSubtitle");
-
-    auto *toolbarFrame = new QFrame;
-    toolbarFrame->setObjectName("LogToolbar");
-    auto *toolbar = new QVBoxLayout(toolbarFrame);
-    toolbar->setContentsMargins(8, 7, 8, 7);
-    toolbar->setSpacing(5);
+    auto *logsPlaceholder = new QWidget;
+    logsPlaceholder->setObjectName("LogPage");
+    auto *logsLayout = new QVBoxLayout(logsPlaceholder);
+    auto *logHeader = TealGold::pageHeader(logsLayout,"Log Runtime","Cari, filter, atau ekspor log bot.");
+    logHeader->addWidget(TealGold::badge("timer","5 menit terakhir"),0,Qt::AlignTop);
+    auto *toolbarFrame = TealGold::card();
+    auto *toolbar = static_cast<QVBoxLayout *>(toolbarFrame->layout());
+    toolbar->setSpacing(9);
 
     auto *logSearch = new QLineEdit;
+    logSearch->setObjectName("LogSearch");
     logSearch->setPlaceholderText(QStringLiteral("Cari dalam log..."));
     logSearch->setClearButtonEnabled(true);
     auto *severityFilter = new Studio::ComboBox;
@@ -303,10 +308,11 @@ MainWindow::MainWindow(QWidget *parent)
     severityFilter->addItem(QStringLiteral("Error"), QStringLiteral("ERROR"));
     severityFilter->setProperty("uiTranslateItems", true);
     auto *pauseLog = new QPushButton(QStringLiteral("JEDA LOG"));
-    pauseLog->setObjectName("GhostButton");
+    pauseLog->setObjectName("PauseLog");
+    pauseLog->setIcon(TealGold::icon("timer"));
     pauseLog->setCheckable(true);
     auto *copyLog = Studio::iconAction(Studio::Copy,QStringLiteral("SALIN"));
-    auto *exportLog = Studio::action(QStringLiteral("EKSPOR"),Studio::Save);
+    auto *exportLog = Studio::action(QStringLiteral("EKSPOR"),Studio::Save,"PrimaryButton");
     auto *clearLog = Studio::iconAction(Studio::Trash,QStringLiteral("BERSIHKAN LOG"),true);
 
     auto *filterRow = new QHBoxLayout;
@@ -314,21 +320,27 @@ MainWindow::MainWindow(QWidget *parent)
     filterRow->addWidget(logSearch, 1);
     filterRow->addWidget(severityFilter);
 
-    auto *logActions = new QHBoxLayout;
-    logActions->setSpacing(5);
-    logActions->addWidget(logsTitle,1);
+    auto *logActions = TealGold::section(toolbar,"log","Instance 01");
     logActions->addWidget(pauseLog);
     logActions->addWidget(copyLog);
     logActions->addWidget(exportLog);
     logActions->addWidget(clearLog);
-
     toolbar->addLayout(filterRow);
+    logsLayout->addWidget(toolbarFrame);
 
     auto *runtimeLog = new QPlainTextEdit;
     runtimeLog->setObjectName("RuntimeLog");
     runtimeLog->setReadOnly(true);
     runtimeLog->setMaximumBlockCount(4000);
-    runtimeLog->setPlaceholderText(QStringLiteral("Log bot akan tampil di sini."));
+    auto *emptyLog = installLogEmptyState(runtimeLog);
+    auto updateEmptyLog = [emptyLog,pauseLog,logSearch,severityFilter]() {
+        const bool filtered = !logSearch->text().trimmed().isEmpty() || severityFilter->currentData()!="ALL";
+        emptyLog->setText(UiLanguage::translate(pauseLog->isChecked() ? "Tampilan log dijeda."
+            : filtered ? "Tidak ada log yang cocok dengan filter." : "Belum ada log dalam sesi ini."));
+    };
+    connect(logSearch,&QLineEdit::textChanged,emptyLog,updateEmptyLog);
+    connect(severityFilter,qOverload<int>(&QComboBox::currentIndexChanged),emptyLog,updateEmptyLog);
+    connect(pauseLog,&QPushButton::toggled,emptyLog,updateEmptyLog);
 
     // Log tampilan tetap dibatasi lima menit agar penggunaan memori stabil.
     using RuntimeLogEntry = QPair<QDateTime, QString>;
@@ -439,10 +451,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(logPruneTimer, &QTimer::timeout, this, pruneRuntimeLog);
     logPruneTimer->start();
 
-    logsLayout->addLayout(logActions);
-    logsSubtitle->hide();
-    logsSubtitle->setParent(logsPlaceholder);
-    logsLayout->addWidget(toolbarFrame);
     logsLayout->addWidget(runtimeLog, 1);
 
     pages->addWidget(
@@ -1088,7 +1096,7 @@ void MainWindow::setCurrentPage(int pageIndex)
         return;
 
     pages->setCurrentIndex(pageIndex);
-    if (pageIndex == 5) { refreshInstanceProfiles(); refreshInstanceControls(); }
+    if (pageIndex == 5) { refreshInstanceProfiles(); refreshInstanceControls(); refreshSystemPerformance(); }
     if (m_navigationGroup && m_navigationGroup->button(pageIndex))
         m_navigationGroup->button(pageIndex)->setChecked(true);
 
@@ -1320,42 +1328,100 @@ bool MainWindow::canReplaceProfileData()
 QWidget *MainWindow::createInstancesPage()
 {
     auto *page = new QWidget;
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(8,8,8,8); layout->setSpacing(5);
-    layout->addWidget(Studio::label("DUAL INSTANCE MANAGER", "PageTitle"));
-    layout->addWidget(Studio::label("Instance 1 mengikuti Dashboard. Instance 2 memakai profil tersimpan yang berbeda. Tools tetap global.", "HintText"));
+    page->setObjectName("InstancesPage");
+    auto *root = new QVBoxLayout(page);
+    TealGold::pageHeader(root,"Instances","Gunakan profil dan port ADB yang berbeda untuk setiap emulator.");
+    auto *body = new QWidget;
+    auto *layout = new QVBoxLayout(body);
+    layout->setContentsMargins(0,0,0,0);
+    layout->setSpacing(9);
+    root->addWidget(TealGold::scroll(body),1);
+
     auto *cards = new QHBoxLayout;
-    auto makeCard = [&](const QString &title, QLabel *&summary, QPushButton *&start, QPushButton *&stop, bool secondary) {
-        auto *frame = new QFrame; frame->setObjectName("Card");
-        auto *column = new QVBoxLayout(frame); column->setContentsMargins(8,6,8,6); column->setSpacing(4);
-        column->addWidget(Studio::label(title, "PageTitle"));
+    cards->setSpacing(9);
+    const auto makeCard = [&](const QString &title,InstanceView &view,QPushButton *&start,
+                              QPushButton *&stop,bool secondary) {
+        auto *card = TealGold::card();
+        auto *column = static_cast<QVBoxLayout *>(card->layout());
+        column->setSpacing(8);
+        auto *heading = TealGold::section(column,"device",title);
+        view.status = TealGold::label({},"InstanceStatus");
+        view.status->setWordWrap(true);
+        view.status->setProperty("uiLiteral",true);
+        view.status->setProperty("active",false);
+        view.status->setAlignment(Qt::AlignCenter);
+        heading->addWidget(view.status,0,Qt::AlignRight);
+
         if (secondary) {
-            m_secondaryProfile = new QComboBox;
+            m_secondaryProfile = new Studio::ComboBox;
+            m_secondaryProfile->setObjectName("SecondaryProfile");
+            m_secondaryProfile->setAccessibleName("Profil Instance 02");
             m_secondaryProfile->setProperty("uiLiteral",true);
             column->addWidget(m_secondaryProfile);
+        } else {
+            view.profile = TealGold::label({},"PrimaryProfile");
+            view.profile->setProperty("uiLiteral",true);
+            view.profile->setMinimumHeight(30);
+            column->addWidget(view.profile);
         }
-        summary = new QLabel; summary->setWordWrap(true); summary->setProperty("uiLiteral", true); column->addWidget(summary);
-        auto *counts = new QLabel; counts->setProperty("uiLiteral",true); counts->setWordWrap(true);
-        if (secondary) m_secondaryCounts = counts; else m_primaryCounts = counts;
-        column->addWidget(counts);
-        if (!secondary) column->addWidget(Studio::label("Log lengkap: menu Log", "HintText"));
+
+        auto *device = new QHBoxLayout;
+        device->addWidget(TealGold::glyph("position",15));
+        view.port = TealGold::label({},"TgReadout");
+        device->addWidget(view.port);
+        device->addStretch();
+        device->addWidget(TealGold::glyph("timer",15));
+        view.session = TealGold::label("00:00:00","TgReadout");
+        device->addWidget(view.session);
+        column->addLayout(device);
+
+        auto *stats = new QHBoxLayout;
+        const auto metric = [stats](const QString &caption) {
+            auto *group = new QVBoxLayout;
+            group->setSpacing(2);
+            auto *name = TealGold::label(caption,"TinyCaption");
+            name->setAlignment(Qt::AlignCenter);
+            auto *value = TealGold::label("0","TgCount");
+            value->setAlignment(Qt::AlignCenter);
+            group->addWidget(name);
+            group->addWidget(value);
+            stats->addLayout(group,1);
+            return value;
+        };
+        view.attacks = metric("Attack");
+        view.walls = metric("Wall");
+        view.recoveries = metric("Recovery");
+        column->addLayout(stats);
         auto *actions = new QHBoxLayout;
-        start = new QPushButton("START"); start->setObjectName("PrimaryButton");
-        stop = new QPushButton("STOP"); stop->setObjectName("DangerButton");
-        actions->addWidget(start); actions->addWidget(stop); column->addLayout(actions);
-        cards->addWidget(frame,1);
+        start = TealGold::button("MULAI","teal","play");
+        stop = TealGold::button("HENTIKAN","danger","stop");
+        for (auto *button : {start,stop}) {
+            button->setMinimumHeight(31);
+            actions->addWidget(button,1);
+        }
+        column->addLayout(actions);
+        cards->addWidget(card,1);
     };
-    makeCard("INSTANCE 01",m_primarySummary,m_startPrimary,m_stopPrimary,false);
-    makeCard("INSTANCE 02",m_secondarySummary,m_startSecondary,m_stopSecondary,true);
+    makeCard("Instance 01",m_primaryView,m_startPrimary,m_stopPrimary,false);
+    makeCard("Instance 02",m_secondaryView,m_startSecondary,m_stopSecondary,true);
     layout->addLayout(cards);
-    m_systemPerformance = Studio::label("CPU -- | RAM --", "HintText");
-    m_systemPerformance->setProperty("uiLiteral",true); layout->addWidget(m_systemPerformance);
+
     auto *actions = new QHBoxLayout;
-    m_startAll = new QPushButton("START ALL"); m_startAll->setObjectName("PrimaryButton");
-    m_stopAll = new QPushButton("STOP ALL"); m_stopAll->setObjectName("DangerButton");
-    actions->addWidget(m_startAll); actions->addWidget(m_stopAll); layout->addLayout(actions);
-    layout->addWidget(Studio::label("INSTANCE 02 LOG", "TinyCaption"));
-    m_secondaryLog = new QPlainTextEdit; m_secondaryLog->setReadOnly(true); m_secondaryLog->setMaximumBlockCount(1500);
+    m_startAll = TealGold::button("MULAI SEMUA","gold","play");
+    m_stopAll = TealGold::button("HENTIKAN SEMUA","danger","stop");
+    actions->addWidget(m_startAll,1);
+    actions->addWidget(m_stopAll,1);
+    layout->addLayout(actions);
+    auto *logHead = TealGold::section(layout,"log","Log Instance 02");
+    m_systemPerformance = Studio::label("CPU --  ·  RAM --","HintText",true);
+    m_systemPerformance->setAlignment(Qt::AlignVCenter|Qt::AlignRight);
+    logHead->addWidget(m_systemPerformance,1);
+    m_secondaryLog = new QPlainTextEdit;
+    m_secondaryLog->setObjectName("SecondaryLog");
+    m_secondaryLog->setReadOnly(true);
+    m_secondaryLog->setMaximumBlockCount(1500);
+    m_secondaryLog->setMinimumHeight(105);
+    installLogEmptyState(m_secondaryLog);
     layout->addWidget(m_secondaryLog,1);
     m_dualStartTimer = new QTimer(this); m_dualStartTimer->setSingleShot(true);
     connect(m_dualStartTimer,&QTimer::timeout,this,[this](){ if (!m_closing && m_primaryRuntime->isRunning() && m_primaryStatus != "STOPPING") startSecondary(); refreshInstanceControls(); });
@@ -1420,11 +1486,27 @@ void MainWindow::refreshInstanceControls()
     const QString secondary=b?m_secondaryLaunchProfile:m_secondaryProfile->currentText();
     const int portA=a?m_primaryPort:configPage->currentData().port;
     const int portB=b?m_secondaryPort:profileManager->loadConfig(secondary).port;
-    m_primarySummary->setText(QString("%1 | ADB %2\n%3").arg(primary).arg(portA).arg(a?m_primaryStatus:"STOPPED"));
-    m_secondarySummary->setText(QString("%1 | ADB %2\n%3").arg(secondary).arg(portB).arg(b?m_secondaryStatus:(pending?"QUEUED":"STOPPED")));
-    auto duration=[](qint64 ms){const qint64 seconds=ms/1000;return QString("%1:%2:%3").arg(seconds/3600,2,10,QLatin1Char('0')).arg((seconds/60)%60,2,10,QLatin1Char('0')).arg(seconds%60,2,10,QLatin1Char('0'));};
-    m_primaryCounts->setText(QString("Attacks %1 | Walls %2 | Recovery %3\nSession %4").arg(m_primaryAttacks).arg(m_primaryWalls).arg(m_primaryRecoveries).arg(duration(m_primaryClock.isValid()?m_primaryClock.elapsed():m_primaryElapsed)));
-    m_secondaryCounts->setText(QString("Attacks %1 | Walls %2 | Recovery %3\nSession %4").arg(m_secondaryAttacks).arg(m_secondaryWalls).arg(m_secondaryRecoveries).arg(duration(m_secondaryClock.isValid()?m_secondaryClock.elapsed():m_secondaryElapsed)));
+    TealGold::setShortText(m_primaryView.profile,primary,190);
+    m_secondaryProfile->setToolTip(secondary);
+    const auto update = [](InstanceView &view,bool running,const QString &state,int port,
+                           int attacks,int walls,int recoveries,qint64 elapsed) {
+        const auto seconds = elapsed/1000;
+        const auto duration = QString("%1:%2:%3").arg(seconds/3600,2,10,QLatin1Char('0'))
+            .arg((seconds/60)%60,2,10,QLatin1Char('0')).arg(seconds%60,2,10,QLatin1Char('0'));
+        if (view.status->property("active").toBool()!=running)
+            TealGold::statusActive(view.status,running);
+        view.status->setText(UiLanguage::translate(state));
+        view.port->setText(QString("ADB %1").arg(port));
+        view.session->setText(duration);
+        view.attacks->setText(QString::number(attacks));
+        view.walls->setText(QString::number(walls));
+        view.recoveries->setText(QString::number(recoveries));
+    };
+    update(m_primaryView,a,a?m_primaryStatus:"STOPPED",portA,m_primaryAttacks,m_primaryWalls,
+           m_primaryRecoveries,m_primaryClock.isValid()?m_primaryClock.elapsed():m_primaryElapsed);
+    update(m_secondaryView,b,b?m_secondaryStatus:(pending?"QUEUED":"STOPPED"),portB,
+           m_secondaryAttacks,m_secondaryWalls,m_secondaryRecoveries,
+           m_secondaryClock.isValid()?m_secondaryClock.elapsed():m_secondaryElapsed);
     m_startPrimary->setEnabled(!a&&!pending&&!m_closing); m_stopPrimary->setEnabled(a);
     m_startSecondary->setEnabled(!b&&!pending&&!m_closing&&!secondary.isEmpty()); m_stopSecondary->setEnabled(b);
     m_startAll->setEnabled(!busy&&!m_closing); m_stopAll->setEnabled(busy);
@@ -1502,8 +1584,8 @@ void MainWindow::refreshSystemPerformance()
         m_lastSystemIdle=nowIdle;m_lastSystemTotal=nowTotal;
     }
     if(GlobalMemoryStatusEx(&memory)) ram=QString::number(static_cast<int>(memory.dwMemoryLoad))+"%";
-    m_systemPerformance->setText(QString("PC CPU %1 | RAM %2 | Maksimum 2 runtime aktif").arg(cpu,ram));
+    m_systemPerformance->setText(QString("PC   CPU %1    ·    RAM %2").arg(cpu,ram));
 #else
-    m_systemPerformance->setText("CPU / RAM monitor tersedia pada Windows.");
+    m_systemPerformance->setText(UiLanguage::translate("Monitor CPU dan RAM tersedia di Windows."));
 #endif
 }

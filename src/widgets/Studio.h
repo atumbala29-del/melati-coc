@@ -77,7 +77,7 @@ inline QIcon icon(Icon glyph, const QColor &color = QColor("#DDE7EF"))
     };
     QIcon result;
     result.addPixmap(paint(color), QIcon::Normal, QIcon::Off);
-    result.addPixmap(paint(QColor("#0D1925")), QIcon::Normal, QIcon::On);
+    result.addPixmap(paint(color), QIcon::Normal, QIcon::On);
     result.addPixmap(paint(QColor("#788DA0")), QIcon::Disabled, QIcon::Off);
     return result;
 }
@@ -121,8 +121,8 @@ inline QPushButton *action(const QString &text, Icon glyph, const char *name = "
     auto *button = new QPushButton(text);
     button->setObjectName(name);
     const QString kind = QString::fromLatin1(name);
-    const QColor ink = kind == "PrimaryButton" ? QColor("#FFFFFF")
-        : kind.contains("Danger") ? QColor("#F17E88") : QColor("#DDE7EF");
+    const QColor ink = kind == "PrimaryButton" ? QColor("#352708")
+        : kind.contains("Danger") ? QColor("#FFB1AF") : QColor("#70E9DE");
     button->setIcon(icon(glyph, ink));
     button->setIconSize(QSize(16,16));
     button->setCursor(Qt::PointingHandCursor);

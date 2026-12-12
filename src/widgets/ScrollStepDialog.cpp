@@ -1,4 +1,5 @@
 #include "ScrollStepDialog.h"
+#include "../themes/TealGold.h"
 #include "Studio.h"
 #include "../core/ScrollStep.h"
 #include "../UiLanguage.h"
@@ -56,9 +57,10 @@ ScrollStepDialog::ScrollStepDialog(const QJsonObject &original, const QStringLis
 {
     setObjectName("ScrollStepDialog"); setWindowTitle(trText("Atur scroll")); resize(480,500);
     auto *layout=new QVBoxLayout(this); layout->setContentsMargins(10,10,10,10); layout->setSpacing(6);
+    TealGold::dialogHeader(this,layout,"position");
     auto *body=new QWidget; auto *bodyLayout=new QVBoxLayout(body); bodyLayout->setContentsMargins(0,0,4,0); bodyLayout->setSpacing(6);
     auto *area=new QScrollArea; area->setWidgetResizable(true); area->setFrameShape(QFrame::NoFrame);
-    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); area->setWidget(body); layout->addWidget(area,1);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded); area->setWidget(body); layout->addWidget(area,1);
     auto *hint=new QLabel(trText("Posisi dan jarak memakai % layar emulator. Arah = gerakan jari.")); hint->setWordWrap(true); hint->setObjectName("HintText"); bodyLayout->addWidget(hint);
     auto *preview=new PathPreview; preview->setObjectName("ScrollPathPreview"); preview->setFixedHeight(125); bodyLayout->addWidget(preview);
     auto *captureButton=Studio::action(trText("Ambil layar"),Studio::Capture); captureButton->setObjectName("ScrollCapture"); bodyLayout->addWidget(captureButton,0,Qt::AlignLeft);

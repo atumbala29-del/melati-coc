@@ -1,4 +1,5 @@
 #include "ToolsPage.h"
+#include "../themes/TealGold.h"
 #include "WallFlowPage.h"
 #include "AutomationPage.h"
 #include "../widgets/ScrollStepDialog.h"
@@ -136,7 +137,7 @@ QPushButton *button(
     auto *result = new QPushButton(text);
     result->setObjectName(name);
     result->setCursor(Qt::PointingHandCursor);
-    result->setFocusPolicy(Qt::NoFocus);
+    result->setFocusPolicy(Qt::StrongFocus);
     return result;
 }
 
@@ -195,13 +196,7 @@ QScrollArea *scrollFor(
     QWidget *content
 )
 {
-    auto *scroll = new QScrollArea;
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(
-        Qt::ScrollBarAlwaysOff
-    );
-    scroll->setWidget(content);
+    auto *scroll = TealGold::scroll(content);
     return scroll;
 }
 
@@ -566,18 +561,26 @@ ToolsPage::eventRoles()
 
 void ToolsPage::buildUi()
 {
-    auto *root=new QVBoxLayout(this);
-    root->setContentsMargins(10,8,10,8);root->setSpacing(6);
-    auto *toolbar=new QHBoxLayout;toolbar->setSpacing(8);
-    toolbar->addWidget(Studio::label(QStringLiteral("Bagian"),"FieldLabel"));
-    auto *section=new Studio::ComboBox;
-    section->setObjectName("ToolsSectionPicker");section->setFixedWidth(240);
+    setObjectName("ToolsPage");
+    auto *root = new QVBoxLayout(this);
+    auto *header = TealGold::pageHeader(root,"Tools","Atur aset, deployment, flow, dan diagnostik.");
+    auto *section = new Studio::ComboBox;
+    section->setObjectName("ToolsSectionPicker");
+    section->setAccessibleName("Bagian");
     section->setProperty("uiTranslateItems",true);
-    const QStringList names={"Aset Visual","Peran Sistem","Event","Recovery","Resolusi","Flow Biasa","Flow Rank","Flow Battle","Flow Kustom","Diagnostik","Flow Wall","Otomasi"};
-    for(int index:{0,1,11,5,6,7,8,10,2,3,4,9})section->addItem(names[index],index);
-    toolbar->addWidget(section);toolbar->addStretch();
-    auto *caption=Studio::label(QStringLiteral("GLOBAL · Semua Profil"),"HintText");toolbar->addWidget(caption);
-    root->addLayout(toolbar);
+    section->setMinimumWidth(176);
+    section->setMaximumWidth(225);
+    section->setMaxVisibleItems(12);
+    section->setIconSize(QSize(17,17));
+    const QStringList names = {"Aset Visual","Peran Sistem","Event","Recovery","Resolusi","Flow Biasa",
+                               "Flow Rank","Flow Battle","Flow Kustom","Diagnostik","Flow Wall","Otomasi"};
+    const QStringList icons = {"lineup","target","event","recovery","device","position",
+                               "stats","attack","settings","info","wall","tools"};
+    for (int index : {0,1,11,5,6,7,8,10,2,3,4,9})
+        section->addItem(TealGold::icon(icons[index]),names[index],index);
+    header->addWidget(section);
+    header->addWidget(TealGold::badge("tools","GLOBAL · Semua Profil"),0,Qt::AlignVCenter);
+
     m_stack=new QStackedWidget;m_stack->setObjectName("ToolsContent");
     m_assetsPage=buildAssetsPage();m_rolesPage=buildRolesPage();
     m_eventPage=buildEventPage();m_recoveryPage=buildRecoveryPage();
@@ -599,8 +602,14 @@ void ToolsPage::buildUi()
 QWidget *ToolsPage::buildAssetsPage()
 {
     auto *page=new QWidget;auto *layout=new QVBoxLayout(page);
-    layout->setContentsMargins(0,0,0,0);layout->setSpacing(6);
-    auto *toolbar=new QHBoxLayout;toolbar->setSpacing(5);
+    layout->setContentsMargins(0,0,0,0);layout->setSpacing(9);
+    auto *searchPanel = TealGold::card();
+    auto *panel = static_cast<QVBoxLayout *>(searchPanel->layout());
+    auto *heading = TealGold::section(panel,"lineup","Pustaka Aset Visual");
+    m_assetCount = Studio::label({},"CountBadge");
+    heading->addWidget(m_assetCount);
+    auto *toolbar = new QHBoxLayout;
+    toolbar->setSpacing(7);
     m_assetSearch=new QLineEdit;m_assetSearch->setObjectName("AssetSearch");
     m_assetSearch->setPlaceholderText(QStringLiteral("Cari aset, role, atau kategori..."));m_assetSearch->setClearButtonEnabled(true);
     m_assetFilter=new Studio::ComboBox;m_assetFilter->setObjectName("AssetCategoryFilter");
@@ -610,11 +619,13 @@ QWidget *ToolsPage::buildAssetsPage()
     auto *add=Studio::action(QStringLiteral("Tambah aset"),Studio::Plus,"PrimaryButton");add->setCheckable(true);
     auto *scan=Studio::iconAction(Studio::Target,QStringLiteral("SCAN LINEUP AKTIF"));
     toolbar->addWidget(m_assetSearch,1);toolbar->addWidget(m_assetFilter);toolbar->addWidget(add);toolbar->addWidget(scan);
-    layout->addLayout(toolbar);
+    panel->addLayout(toolbar);
+    layout->addWidget(searchPanel);
     connect(scan,&QPushButton::clicked,this,&ToolsPage::scanActiveLineup);
 
     auto *formCard=card("AssetCreateDrawer");auto *formLayout=Studio::cardLayout(formCard,8);
-    auto *form=new QGridLayout;form->setSpacing(5);form->setColumnStretch(0,1);form->setColumnStretch(1,1);
+    TealGold::section(formLayout,"add","Tambah aset");
+    auto *form=new QGridLayout;form->setSpacing(7);form->setColumnStretch(0,1);form->setColumnStretch(1,1);
     m_assetName=new QLineEdit;m_assetName->setPlaceholderText(QStringLiteral("Barbarian / Attack / Builder..."));
     m_assetCategory=new Studio::ComboBox;m_assetCategory->addItems({"troops","heroes","spells","collectors","buttons","ui"});
     m_assetRole=new Studio::ComboBox;m_assetRole->setEditable(true);m_assetRole->setInsertPolicy(QComboBox::NoInsert);
@@ -632,18 +643,18 @@ QWidget *ToolsPage::buildAssetsPage()
     m_assetTree->setHeaderLabels({QStringLiteral("Aset"),QStringLiteral("Gambar")});
     m_assetTree->setAlternatingRowColors(true);m_assetTree->setUniformRowHeights(true);
     m_assetTree->setIconSize(QSize(23,23));m_assetTree->setIndentation(14);
-    m_assetTree->setSelectionMode(QAbstractItemView::SingleSelection);m_assetTree->setTextElideMode(Qt::ElideNone);
+    m_assetTree->setSelectionMode(QAbstractItemView::SingleSelection);m_assetTree->setTextElideMode(Qt::ElideRight);
     m_assetTree->header()->setStretchLastSection(false);
     m_assetTree->header()->setSectionResizeMode(0,QHeaderView::Stretch);
     m_assetTree->header()->setSectionResizeMode(1,QHeaderView::Fixed);m_assetTree->setColumnWidth(1,64);
-    m_assetTree->setMinimumWidth(240);splitter->addWidget(m_assetTree);
-    auto *inspector=card("AssetInspector");inspector->setMinimumWidth(210);inspector->setMaximumWidth(290);
+    m_assetTree->setMinimumWidth(209);splitter->addWidget(m_assetTree);
+    auto *inspector=card("AssetInspector");inspector->setMinimumWidth(266);inspector->setMaximumWidth(342);
     auto *inspectorLayout=new QVBoxLayout(inspector);inspectorLayout->setContentsMargins(0,0,0,0);
     auto *detailHost=new QWidget;m_assetRows=new QVBoxLayout(detailHost);m_assetRows->setContentsMargins(0,0,0,0);
     auto *detailScroll=scrollFor(detailHost);detailScroll->setObjectName("AssetDetailsScroll");inspectorLayout->addWidget(detailScroll);
-    splitter->addWidget(inspector);splitter->setStretchFactor(0,1);splitter->setStretchFactor(1,0);splitter->setSizes({480,220});
+    splitter->addWidget(inspector);splitter->setStretchFactor(0,1);splitter->setStretchFactor(1,0);splitter->setSizes({480,304});
     layout->addWidget(splitter,1);
-    m_assetCount=Studio::label(QString(),"HintText");layout->addWidget(m_assetCount);
+
     connect(m_assetTree,&QTreeWidget::currentItemChanged,this,[this](QTreeWidgetItem *item,QTreeWidgetItem *) {
         showAssetDetails(item?item->data(0,Qt::UserRole).toString():QString());
     });
@@ -687,12 +698,7 @@ QWidget *ToolsPage::buildRolesPage()
 
     roleLayout->setSpacing(7);
 
-    roleLayout->addWidget(
-        label(
-            "Peran Visual Sistem",
-            "CardTitle"
-        )
-    );
+    TealGold::section(roleLayout,"target","Peran Visual Sistem");
 
     roleLayout->addWidget(
         label(
@@ -762,12 +768,7 @@ QWidget *ToolsPage::buildEventPage()
 
     eventLayout->setSpacing(7);
 
-    eventLayout->addWidget(
-        label(
-            "Event Setelah Kembali Home",
-            "CardTitle"
-        )
-    );
+    TealGold::section(eventLayout,"event","Event Setelah Kembali Home");
 
     eventLayout->addWidget(
         label(
@@ -814,12 +815,7 @@ QWidget *ToolsPage::buildEventPage()
 
     battleLayout->setSpacing(7);
 
-    battleLayout->addWidget(
-        label(
-            "Pemantau Popup Battle",
-            "CardTitle"
-        )
-    );
+    TealGold::section(battleLayout,"popup","Pemantau Popup Battle");
 
     battleLayout->addWidget(
         label(
@@ -931,12 +927,7 @@ QWidget *ToolsPage::buildRecoveryPage()
 
     recoveryLayout->setSpacing(7);
 
-    recoveryLayout->addWidget(
-        label(
-            "Tombol Penyelamat",
-            "CardTitle"
-        )
-    );
+    TealGold::section(recoveryLayout,"recovery","Tombol Penyelamat");
 
     recoveryLayout->addWidget(
         label(
@@ -1091,12 +1082,7 @@ QWidget *ToolsPage::buildResolutionPage()
 
     presetLayout->setSpacing(6);
 
-    presetLayout->addWidget(
-        label(
-            "Preset Resolusi Global",
-            "CardTitle"
-        )
-    );
+    TealGold::section(presetLayout,"device","Preset Resolusi Global");
 
     presetLayout->addWidget(
         label(
@@ -1161,12 +1147,7 @@ QWidget *ToolsPage::buildResolutionPage()
 
     ocrLayout->setSpacing(6);
 
-    ocrLayout->addWidget(
-        label(
-            "Area Koordinat OCR",
-            "CardTitle"
-        )
-    );
+    TealGold::section(ocrLayout,"position","Area Koordinat OCR");
 
     ocrLayout->addWidget(
         label(
@@ -1263,12 +1244,7 @@ QWidget *ToolsPage::buildResolutionPage()
 
     deployLayout->setSpacing(6);
 
-    deployLayout->addWidget(
-        label(
-            "Geometri Deployment per Sisi",
-            "CardTitle"
-        )
-    );
+    TealGold::section(deployLayout,"attack","Geometri Deployment per Sisi");
 
     deployLayout->addWidget(
         label(
@@ -1364,14 +1340,9 @@ QWidget *ToolsPage::buildFindFlowPage(
 
     flowLayout->setSpacing(6);
 
-    flowLayout->addWidget(
-        label(
-            rank
+    TealGold::section(flowLayout,"target",rank
                 ? "Flow Rank | Home ke Rank Search"
-                : "Flow Biasa | Home ke Search",
-            "CardTitle"
-        )
-    );
+                : "Flow Biasa | Home ke Search");
 
     flowLayout->addWidget(
         label(
@@ -1611,7 +1582,7 @@ QWidget *ToolsPage::buildBattleFlowPage()
     flowLayout->setContentsMargins(10, 8, 10, 8);
     flowLayout->setSpacing(6);
 
-    flowLayout->addWidget(label("Flow Battle", "CardTitle"));
+    TealGold::section(flowLayout,"attack","Flow Battle");
     flowLayout->addWidget(label(
         "Atur urutan aksi saat battle.",
         "HintText"));
@@ -1694,7 +1665,7 @@ QWidget *ToolsPage::buildCustomFlowsPage()
     auto *metaLayout = new QVBoxLayout(metaCard);
     metaLayout->setContentsMargins(10, 8, 10, 8);
     metaLayout->setSpacing(6);
-    metaLayout->addWidget(label("Flow Kustom", "CardTitle"));
+    TealGold::section(metaLayout,"settings","Flow Kustom");
     metaLayout->addWidget(label(
         "Buat dan rangkai flow sendiri.",
         "HintText"));
@@ -1754,7 +1725,7 @@ QWidget *ToolsPage::buildCustomFlowsPage()
     auto *stepLayout = new QVBoxLayout(stepCard);
     stepLayout->setContentsMargins(10, 8, 10, 8);
     stepLayout->setSpacing(6);
-    stepLayout->addWidget(label("Langkah Flow", "CardTitle"));
+    TealGold::section(stepLayout,"lineup","Langkah Flow");
     stepLayout->addWidget(label(
         "REQUIRED berhenti saat gagal. SKIPPABLE lanjut.",
         "HintText"));
@@ -1869,56 +1840,24 @@ QWidget *ToolsPage::buildDiagnosticsPage()
         0, 4, 0, 4
     );
 
-    auto *diagCard =
-        card();
+    layout->setSpacing(10);
+    const auto diagnostic = [layout](const QString &icon,const QString &title,
+                                     const QString &hint,const QString &action) {
+        auto *panel = TealGold::card();
+        auto *column = static_cast<QVBoxLayout *>(panel->layout());
+        auto *heading = TealGold::section(column,icon,title);
+        auto *test = Studio::action(action,Studio::Test,"DiagnosticAction");
+        heading->addWidget(test);
+        column->addWidget(Studio::label(hint,"HintText",true));
+        layout->addWidget(panel);
+        return test;
+    };
+    auto *adb = diagnostic("device","Koneksi Emulator","Periksa koneksi ADB pada profil aktif.","TES KONEKSI ADB");
+    auto *ocr = diagnostic("building","OCR Home","Baca Gold dan Elixir di Home.","TES OCR HOME");
+    auto *enemyOcr = diagnostic("target","OCR Enemy","Baca Gold dan Elixir di layar lawan.","TES OCR ENEMY");
 
-    auto *diagLayout =
-        new QVBoxLayout(diagCard);
-
-    diagLayout->setContentsMargins(
-        10, 8, 10, 8
-    );
-
-    diagLayout->setSpacing(7);
-
-    diagLayout->addWidget(
-        label(
-            "Diagnostik",
-            "CardTitle"
-        )
-    );
-
-    diagLayout->addWidget(
-        label(
-            "Cek koneksi emulator dan OCR.",
-            "HintText"
-        )
-    );
-
-    auto *buttons =
-        new QHBoxLayout;
-
-    auto *adb =
-        button(
-            "TES KONEKSI ADB",
-            "GhostButton"
-        );
-
-    auto *ocr =
-        button(
-            "TES OCR HOME",
-            "GhostButton"
-        );
-
-    buttons->addWidget(adb, 1);
-    buttons->addWidget(ocr, 1);
-    auto *enemyOcr = button("TES OCR ENEMY", "GhostButton");
-    buttons->addWidget(enemyOcr, 1);
     connect(enemyOcr, &QPushButton::clicked, this, [this](){ testResourceOcr(true); });
 
-    diagLayout->addLayout(buttons);
-
-    layout->addWidget(diagCard);
     layout->addStretch();
 
     pageLayout->addWidget(
@@ -3321,7 +3260,7 @@ void ToolsPage::editVisualAsset(const QString &assetId)
     dialog.resize(390, 310);
     auto *layout = new QVBoxLayout(&dialog);
     layout->setSpacing(8);
-    layout->addWidget(Studio::label(QStringLiteral("Edit aset"), "PageTitle"));
+    TealGold::dialogHeader(&dialog,layout,"settings");
     auto *form = new QGridLayout;
     form->setHorizontalSpacing(8);
     form->setVerticalSpacing(6);
@@ -5333,7 +5272,7 @@ void ToolsPage::refreshAssets()
             const int count=std::count_if(assets.begin(),assets.end(),[&](const VisualAsset &item){return assetCategoryKey(item.category)==category;});
             group->setText(0,QStringLiteral("%1 (%2)").arg(assetCategoryTitle(category)).arg(count));
             group->setData(0,Qt::UserRole+1,category);
-            QFont font=group->font(0);font.setBold(true);group->setFont(0,font);group->setForeground(0,QColor("#D9B765"));
+            QFont font=group->font(0);font.setBold(true);group->setFont(0,font);group->setForeground(0,QColor("#F8DB83"));
             group->setExpanded(!query.isEmpty()||!m_collapsedAssetCategories.contains(category));
         }
         auto *item=new QTreeWidgetItem(group);item->setText(0,a.name);item->setData(0,Qt::UserRole,a.id);
@@ -5354,17 +5293,24 @@ void ToolsPage::showAssetDetails(const QString &id)
     if(!m_assetRows)return;
     clearVBox(m_assetRows);
     auto *host=new QWidget;auto *layout=new QVBoxLayout(host);
-    layout->setContentsMargins(9,9,9,9);layout->setSpacing(5);
+    layout->setContentsMargins(10,10,10,10);layout->setSpacing(8);
     m_assetRows->addWidget(host);m_assetRows->addStretch();
     const auto *found=m_assetLibrary?m_assetLibrary->findById(id):nullptr;
     if(!found) {
-        layout->addWidget(Studio::label(QStringLiteral("Pilih aset untuk melihat detail."),"HintText",true));return;
+        layout->addWidget(TealGold::glyph("target",30),0,Qt::AlignHCenter);
+        auto *hint = Studio::label("Pilih aset untuk melihat detail.","HintText",true);
+        hint->setAlignment(Qt::AlignCenter);
+        layout->addWidget(hint);
+        return;
     }
     const VisualAsset asset=*found;
-    auto *title=Studio::label(asset.name,"CardTitle",true);title->setProperty("uiLiteral",true);layout->addWidget(title);
-    auto *preview=new QLabel;preview->setObjectName("AssetDetailPreview");preview->setAlignment(Qt::AlignCenter);preview->setFixedHeight(72);
+    auto *title = Studio::label({},"TgSection",true);
+    title->setProperty("uiLiteral",true);
+    TealGold::setShortText(title,asset.name,216);
+    layout->addWidget(title);
+    auto *preview=new QLabel;preview->setObjectName("AssetDetailPreview");preview->setAlignment(Qt::AlignCenter);preview->setFixedHeight(88);
     QPixmap pixmap(asset.imagePath);
-    if(!pixmap.isNull())preview->setPixmap(pixmap.scaled(170,68,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    if(!pixmap.isNull())preview->setPixmap(pixmap.scaled(200,76,Qt::KeepAspectRatio,Qt::SmoothTransformation));
     else preview->setText(QStringLiteral("Gambar belum tersedia."));
     layout->addWidget(preview);
     const auto property=[&](const QString &caption,const QString &value){
@@ -5385,14 +5331,13 @@ void ToolsPage::showAssetDetails(const QString &id)
     remove->setProperty("deleteWholeAsset", true);
     remove->setToolTip(QStringLiteral("Hapus aset beserta semua gambarnya."));
     variant->setToolTip(QStringLiteral("ADD VARIANT"));recapture->setToolTip(QStringLiteral("RECAPTURE"));
-    actions->addWidget(test,0,0,1,2);actions->addWidget(variant,1,0);actions->addWidget(recapture,1,1);actions->addWidget(remove,2,0,1,2);layout->addLayout(actions);
+    actions->addWidget(variant,1,0);actions->addWidget(recapture,1,1);actions->addWidget(remove,2,0,1,2);layout->addLayout(actions);
     auto *edit = button(QStringLiteral("Edit aset"));
     edit->setObjectName("EditAssetButton");
     edit->setProperty("assetEditAction", true);
     edit->setProperty("canEditIdle", true);
     edit->setEnabled(!m_runtimeRunning);
     edit->setToolTip(QStringLiteral("Ubah nama, kategori, role, dan confidence saat bot berhenti."));
-    actions->removeWidget(test);
     actions->addWidget(test, 0, 0);
     actions->addWidget(edit, 0, 1);
     connect(edit, &QPushButton::clicked, this, [this, id = asset.id]() { editVisualAsset(id); });
@@ -7449,8 +7394,9 @@ void ToolsPage::refreshRecoveryButtons()
         up->setEnabled(index > 0);
         down->setEnabled(index + 1 < buttons.size());
 
-        settings->addWidget(up);
-        settings->addWidget(down);
+        // Keep row ordering next to the row name, leaving the fields enough width.
+        head->addWidget(up);
+        head->addWidget(down);
 
         rowLayout->addLayout(settings);
 

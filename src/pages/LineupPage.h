@@ -91,7 +91,9 @@ private:
     QSpinBox *m_qtySpin = nullptr;
     QPushButton *m_addButton = nullptr;
     QLabel *m_assetHint = nullptr;
-    QLabel *m_lineupSummary = nullptr;
+    QLabel *m_troopCount = nullptr;
+    QLabel *m_heroCount = nullptr;
+    QLabel *m_spellCount = nullptr;
 
     QVBoxLayout *m_rowsLayout = nullptr;
     QFrame *m_rowsHost = nullptr;

@@ -123,33 +123,11 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     pageLayout->setSpacing(10);
 
     const auto heading = [](QVBoxLayout *layout,const QString &text,const QString &icon) {
-        auto *row=new QHBoxLayout;
-        auto *glyph=new QLabel;
-        glyph->setPixmap(TealGold::icon(icon).pixmap(18,18));
-        glyph->setFixedSize(18,18);
-        row->addWidget(glyph);
-        row->addWidget(Studio::label(text,"DashboardSectionTitle"),1);
-        layout->addLayout(row);
+        TealGold::section(layout,icon,text);
     };
-    auto *header=new QHBoxLayout;
-    auto *accent=new QFrame;
-    accent->setObjectName("TgHeadingAccent");
-    accent->setFixedSize(4,20);
-    header->addWidget(accent,0,Qt::AlignTop);
-    auto *names=new QVBoxLayout;
-    names->addWidget(Studio::label("Dashboard","DashboardHeading"));
-    names->addWidget(Studio::label(QStringLiteral("Kontrol bot, mode serangan, upgrade, dan otomasi."),"DashboardSubtext",true));
-    header->addLayout(names,1);
-    auto *profilePill=makeCard("TgProfilePill");
-    auto *profileRow=new QHBoxLayout(profilePill);
-    profileRow->setContentsMargins(9,4,9,4);
-    profileRow->addWidget(Studio::label("PROFIL","DashboardContextKey"));
-    m_profileBadge=Studio::label(QString(),"DashboardContextValue");
-    m_profileBadge->setProperty("uiLiteral",true);
-    profileRow->addWidget(m_profileBadge);
-    header->addWidget(profilePill,0,Qt::AlignTop);
-    pageLayout->addLayout(header);
-    auto *overview=new QHBoxLayout;
+    auto *header = TealGold::pageHeader(pageLayout,"Dashboard","Kontrol bot, mode serangan, upgrade, dan otomasi.");
+    header->addWidget(TealGold::badge("profile",{},&m_profileBadge),0,Qt::AlignTop);
+    auto *overview = new TealGold::CardGrid(scrollArea->viewport());
     overview->setSpacing(9);
     auto *game=TealGold::card();
     auto *gameLayout=static_cast<QVBoxLayout *>(game->layout());
@@ -351,7 +329,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     upgradeGrid->setColumnStretch(0, 1);
     upgradeGrid->setColumnStretch(1, 1);
     upgradeGrid->addWidget(option(QStringLiteral("Wall · Upgrade More"),
-        QStringLiteral("Add / Remove Wall, pembayaran Gold atau Elixir. Cek Builder dapat dimatikan di Tools > Automation > Workers."), m_wallEnabled,"wall"), 0, 0);
+        QStringLiteral("Upgrade More memakai Gold atau Elixir. Cek Builder dapat dimatikan di Tools > Otomasi > Pekerja."), m_wallEnabled,"wall"), 0, 0);
     upgradeGrid->addWidget(option(QStringLiteral("Building"),
         QStringLiteral("Upgrade Building ketika target yang cocok tersedia."), m_buildingEnabled,"building"), 0, 1);
     upgradeGrid->addWidget(option(QStringLiteral("Hero"),
@@ -363,7 +341,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     m_heroEnabled->setObjectName("UpgradeHeroToggle");
     m_troopsEnabled->setObjectName("UpgradeTroopsToggle");
     upgradeLayout->addLayout(upgradeGrid);
-    auto *lowerCards=new QHBoxLayout;
+    auto *lowerCards=new TealGold::CardGrid(scrollArea->viewport());
     lowerCards->setSpacing(10);
     lowerCards->addWidget(m_upgradeCard,1);
     for (ToggleSwitch *toggle : {m_wallEnabled, m_buildingEnabled, m_heroEnabled, m_troopsEnabled}) {
@@ -709,10 +687,14 @@ void DashboardPage::reloadFromProfile()
 
 void DashboardPage::setProfileContext(const QString &name, const ConfigData &config)
 {
-    if (m_profileBadge) m_profileBadge->setText(name);
+    if (m_profileBadge) TealGold::setShortText(m_profileBadge,name,155);
     if (m_targetLabel) m_targetLabel->setText(QStringLiteral("127.0.0.1:%1").arg(config.port));
     if (m_resolutionLabel) m_resolutionLabel->setText(config.resolution);
-    if (m_runtimeContextLabel) m_runtimeContextLabel->setText(QStringLiteral("%1  ·  ADB 127.0.0.1:%2  ·  %3").arg(name).arg(config.port).arg(config.resolution));
+    if (m_runtimeContextLabel) {
+        const auto shortName = m_runtimeContextLabel->fontMetrics().elidedText(name,Qt::ElideRight,125);
+        m_runtimeContextLabel->setToolTip(name);
+        m_runtimeContextLabel->setText(QStringLiteral("%1  ·  ADB 127.0.0.1:%2  ·  %3").arg(shortName).arg(config.port).arg(config.resolution));
+    }
     loadWallTotal();
 }
 

@@ -1,4 +1,5 @@
 #include "AutomationStepsEditor.h"
+#include "../themes/TealGold.h"
 #include "ScrollStepDialog.h"
 #include "Studio.h"
 #include "../core/AssetLibrary.h"
@@ -59,7 +60,11 @@ void AutomationStepsEditor::move(int delta)
 void AutomationStepsEditor::edit(int index)
 {
     QJsonObject step=index<0?QJsonObject{{"action","WAIT"},{"value",0.5}}:m_steps[index].toObject();
-    QDialog dialog(this);dialog.setWindowTitle(t("Langkah otomasi"));dialog.resize(400,260);auto *outer=new QVBoxLayout(&dialog);auto *form=new QFormLayout;outer->addLayout(form);
+    QDialog dialog(this);dialog.setWindowTitle(t("Langkah otomasi"));dialog.resize(400,260);auto *outer=new QVBoxLayout(&dialog);
+    TealGold::dialogHeader(&dialog,outer,"tools");
+    auto *form=new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    outer->addLayout(form);
     auto *action=new Studio::ComboBox;action->addItems({"CLICK_ASSET","CLICK_ROLE","WAIT","SCROLL","ADB_BACK"});
     if(m_upgrade)action->addItems({"CHECK_WORKER","SELECT_TARGET","CONFIRM_UPGRADE","VERIFY_STARTED"});
     if(ScrollStep::isScroll(step.value("action").toString()))step["action"]="SCROLL";
