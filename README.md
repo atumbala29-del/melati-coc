@@ -1,7 +1,10 @@
 # MELATI v1.0.0 — Product Requirements, Progress & Roadmap
 
 **Dokumen utama proyek** | Developer Offline | Status per 12 Desember 2026  
-**Baseline fitur:** [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85)  
+**Baseline fitur:** [e73b601](https://github.com/atumbala29-del/melati-coc/commit/e73b601340545cc6c7e78662f0b880506cdb2287)
+
+**Tampilan Teal Gold** · [Pratinjau enam halaman dan dua tampilan ringkas](docs/design/TEAL_GOLD_SPEC.md#native-previews)
+
 **Repository:** Private, source only, branch main. Build dan pengujian Windows/MEmu dilakukan di PC lokal.
 
 Dokumen ini menggantikan README historis di root repository. Status **Implemented** berarti perubahan source tersedia, bukan bukti bahwa build MSVC atau pengujian emulator terbaru telah lulus. Jangan mengubah status menjadi **Verified** tanpa bukti pengujian lokal.
@@ -23,7 +26,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 
 | ID | Requirement | Kondisi source saat ini |
 |---|---|---|
-| FR-01 | Dashboard, profile, bahasa ID/EN, save/load/new/delete dan autosave | Implemented; UI Teal Gold phase 1 |
+| FR-01 | Dashboard, profile, bahasa ID/EN, save/load/new/delete dan autosave | Implemented · Teal Gold |
 | FR-02 | Farming, Upgrade + Farm, Rank dan After Rank; dynamic/custom flow dan legacy battle | Implemented |
 | FR-03 | Lineup per profil: troop, hero, spell, jumlah, drag-and-drop, timing | Implemented |
 | FR-04 | Hero Skill trigger FLOW/after spells, jumlah klik dan jeda per hero | Implemented |
@@ -34,7 +37,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 | FR-09 | Dual Instance, start/stop independen, log dan session counters | Implemented |
 | FR-10 | Auto Restart dengan reset setelah battle berhasil; Remember Window Position | Implemented; verifikasi lokal terbaru belum tercatat |
 | FR-11 | Resource OCR Single Pass, cache visual, screenshot ADB efisien | Implemented; benchmark belum tersedia |
-| FR-12 | Redesign seluruh halaman Teal Gold dan kesamaan visual target minimal 98% | In progress |
+| FR-12 | Redesign seluruh halaman Teal Gold dan kesamaan visual target minimal 98% | Implemented untuk UI (CP-13). Target kemiripan Dashboard belum diukur (CP-12) |
 
 ### Non-functional requirements
 - Dua runtime tetap terisolasi per device dan profil; Tools global terkunci selama salah satu runtime aktif.
@@ -51,7 +54,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 | Lineup | Urutan, asset, qty, hero skill trigger/clicks/delay dan spell delay: per profil |
 | Tools | Automation, worker gate, visual assets, roles, flow, recovery, resolution: global |
 | Runtime | Dua worker independen, menggunakan konfigurasi saat START |
-| UI | MainWindow dan pages Qt; resource UI terpisah dari template vision pengguna |
+| UI | Enam halaman memakai Qt Widgets, komponen Teal Gold dan stylesheet bersama. Aset UI terpisah dari template vision pengguna |
 
 Struktur utama:
 - src/core/ — runtime, battle, OCR, vision, profile, asset dan store konfigurasi.
@@ -77,7 +80,17 @@ Data profil berada di data/profiles.json; konfigurasi Tools di root key global_t
 | CP-07 | Main Window, sidebar, Dashboard Teal Gold | [1cff733](https://github.com/atumbala29-del/melati-coc/commit/1cff733105571f0b2fbb60b2493b1e04f21122cc), [d879f1d](https://github.com/atumbala29-del/melati-coc/commit/d879f1dfdd17bbf47cbee73d3d09b3479cbb52d1) | Implemented; visual acceptance pending |
 | CP-08 | Remember Window Position: native geometry, startup guard, save sebelum shutdown | [189ba26](https://github.com/atumbala29-del/melati-coc/commit/189ba267ea242fbfe20f33a4caf84cf5b195853a) | Implemented |
 | CP-09 | Hero Skill repeat count dan inter-click delay per hero | [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85) | Implemented |
-| CP-10 | Konsolidasi README/PRD/roadmap dan builder dokumentasi | Commit dokumen ini | Implemented setelah merge |
+| CP-10 | Konsolidasi README/PRD/roadmap dan builder dokumentasi | [88d2f1f](https://github.com/atumbala29-del/melati-coc/commit/88d2f1f699de2c397e49a937b931b1e15cfd71c0) | Implemented |
+| CP-13 | Teal Gold untuk enam halaman, 12 bagian Tools dan dialog | [e73b601](https://github.com/atumbala29-del/melati-coc/commit/e73b601340545cc6c7e78662f0b880506cdb2287) · [Pratinjau](docs/design/TEAL_GOLD_SPEC.md#native-previews) | Implemented · pengujian Windows masih terbuka |
+
+### CP-13 · Hasil pengujian UI
+
+- Dashboard menyesuaikan susunan kartu dengan lebar jendela. Pengaturan memisahkan koneksi, batas loot, biaya Wall dan waktu battle. Lineup menampilkan jumlah tiap jenis unit, pengaturan skill hero dan jeda spell per baris.
+- Tools mempertahankan 12 tujuan menu dan pengaturan global. Pengelompokan Timing, editor flow, Aset Visual, Recovery dan dialog memakai tema yang sama. Dua nilai radius zoom lama tetap tersimpan tanpa menutupi tab Otomasi.
+- Instances memisahkan profil, port ADB, durasi, penghitung dan kontrol tiap sesi. Log membedakan sesi kosong, jeda dan hasil filter kosong. Pesan tampilan tidak ikut disalin atau diekspor.
+- Build pengujian Developer Offline berhasil di Linux dengan Qt 6.8.2, GCC dan OpenCV 4.10.0. Pemeriksaan Qt offscreen mencakup bahasa Indonesia dan Inggris, ukuran 740 × 520 serta 1024 × 740, pada skala 100%, 125% dan 150%. Seluruh halaman dan bagian Tools muat tanpa gulir horizontal pada data uji. Pratinjau memakai profil dan aset contoh.
+- Lulus 23 skrip Python, 715 pemeriksaan otomasi dan UI, 85 pemeriksaan scroll dan Wall Flow, tes pembacaan resource serta 91.520 kombinasi urutan Lineup. Angka sintetis `5/5` tidak terbaca konsisten dengan model Tesseract bawaan Linux. Seluruh pemeriksaan lulus dengan model bahasa Inggris `tessdata_best`. Logika OCR tetap sama.
+- Uji Windows/MSVC, MEmu, lisensi edisi Public, DPI monitor fisik dan perbandingan SSIM dengan mockup belum dilakukan. CP-11 dan CP-12 masih terbuka.
 
 ## 4. Panduan fitur saat ini
 
@@ -104,13 +117,13 @@ Home Flow Retry berbeda dari Recovery Dashboard dan Auto Restart. Auto Restart d
 
 ## 5. Roadmap — target berikutnya
 
-Urutan prioritas di bawah adalah target kerja, bukan tanggal rilis atau hasil pengukuran. Jangan lanjut tahap besar sebelum checkpoint sebelumnya memenuhi acceptance criteria.
+CP-13 dikerjakan lebih awal sesuai prioritas redesign. Penerimaan rilis tetap menunggu build Windows dan verifikasi visual CP-11 serta CP-12.
 
 | Prioritas | Checkpoint berikutnya | Target / exit criteria | Status |
 |---|---|---|---|
 | P0 | CP-11 Local build dan regression gate | Build Developer Offline berhasil; tidak ada error compile/link; EXE lokal dapat dibuka; data lama tetap utuh | Pending |
 | P0 | CP-12 Visual parity Dashboard | Bandingkan screenshot Qt dengan mockup pada ukuran/DPI sama; target SSIM >=0,98 pada area statis yang disepakati + inspeksi manual; tidak ada overlap, clipping atau kontrol hilang | Pending |
-| P1 | CP-13 UI consistency | Redesign Configuration, Lineup, Tools/Visual Assets, Instances, Log, dialog. Pertahankan handler dan runtime lock, akses pada 740x520 serta tampilan 1024x740 | Pending |
+| P1 | CP-13 UI consistency | Periksa tampilan, fokus keyboard, kunci kontrol saat runtime dan aksesibilitas pada Windows dengan dua emulator | Implemented · verifikasi lokal tertunda |
 | P1 | CP-14 Resource baseline | Ukur CPU/RAM per proses dan total, latency ADB/vision/OCR, waktu deployment dan peak memory pada 1 dan 2 emulator | Pending |
 | P1 | CP-15 Resource optimization | Evaluasi screenshot reuse yang aman, ROI, adaptive polling dan cache. Target awal usulan: CPU turun >=15% dari baseline pada workload sama, RAM tidak naik >5%, tanpa penurunan akurasi atau stabilitas | Proposed |
 | P1 | CP-16 Stability soak | Target usulan: 8 jam dual-instance tanpa crash, cross-device input atau pertumbuhan RAM tidak terkendali; STOP dan recovery tetap berfungsi | Proposed |
@@ -130,7 +143,7 @@ Urutan prioritas di bawah adalah target kerja, bukan tanggal rilis atau hasil pe
 - [ ] Uji Remember Window Position close/reopen, resize, maximize, minimize, monitor berbeda.
 - [ ] Uji kedua emulator, port berbeda, log/counter independen, START ALL/STOP ALL dan runtime lock.
 - [ ] Uji Custom Pinch pada MEmu yang kompatibel; metode native tetap tersedia.
-- [ ] Screenshot per halaman pada DPI 100/125/150%, ukuran default dan compact; dokumentasikan hasil visual.
+- [ ] Ambil screenshot tiap halaman pada Windows dengan DPI 100/125/150%, ukuran default dan compact. Bandingkan hasilnya dengan referensi.
 - [ ] Rekam baseline dan hasil benchmark resource/soak test; tidak ada regresi yang belum diterima.
 
 Checklist di atas belum diklaim lulus untuk HEAD saat ini. Simpan hasil dengan commit SHA, versi emulator, resolusi, spesifikasi PC, durasi, log/screenshot yang sudah disanitasi dan expected vs actual. Jangan commit data atau screenshot pribadi pengguna.
