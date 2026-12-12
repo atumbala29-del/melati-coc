@@ -1,0 +1,157 @@
+# MELATI v1.0.0 — Product Requirements, Progress & Roadmap
+
+**Dokumen utama proyek** | Developer Offline | Status per 12 Desember 2026  
+**Baseline fitur:** [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85)  
+**Repository:** Private, source only, branch main. Build dan pengujian Windows/MEmu dilakukan di PC lokal.
+
+Dokumen ini menggantikan README historis di root repository. Status **Implemented** berarti perubahan source tersedia, bukan bukti bahwa build MSVC atau pengujian emulator terbaru telah lulus. Jangan mengubah status menjadi **Verified** tanpa bukti pengujian lokal.
+
+## 1. Product requirements (PRD)
+
+### Tujuan
+Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui MEmu/ADB. Fokus pengembangan adalah stabilitas sesi, pengaturan yang fleksibel, tampilan konsisten, dan efisiensi CPU/RAM pada satu PC yang menjalankan hingga dua emulator.
+
+### Prinsip dan batasan
+- Pertahankan fungsi yang sudah ada; perubahan harus terukur, terisolasi dan tidak merusak profil lama.
+- Prioritaskan efisiensi resource sebelum penambahan fitur. Smart Deployment 2.0 ditunda, karena verifikasi tambahan berpotensi meningkatkan delay dan CPU.
+- Tetap native Qt Widgets, OpenCV, ADB dan Tesseract lokal. Hindari WebView, animasi berat, thread/polling yang tidak diperlukan dan dependency baru tanpa evaluasi.
+- GitHub menyimpan source, dokumentasi, resource UI dan fixture tes yang sudah ada; tidak menyimpan data pengguna, cache lisensi, toolchain atau hasil build. Tidak menjalankan GitHub Actions untuk kompilasi.
+- Developer Offline adalah edisi pengembangan pribadi yang terpisah dari Public. Pertahankan mekanisme lisensi dan hardening Public; jangan menonaktifkan gating edisi Public.
+- Gunakan dalam lingkungan dan sesuai aturan layanan yang mengizinkan otomasi. Melati bukan jaminan bahwa otomasi di layanan pihak ketiga diizinkan.
+
+### Functional requirements
+
+| ID | Requirement | Kondisi source saat ini |
+|---|---|---|
+| FR-01 | Dashboard, profile, bahasa ID/EN, save/load/new/delete dan autosave | Implemented; UI Teal Gold phase 1 |
+| FR-02 | Farming, Upgrade + Farm, Rank dan After Rank; dynamic/custom flow dan legacy battle | Implemented |
+| FR-03 | Lineup per profil: troop, hero, spell, jumlah, drag-and-drop, timing | Implemented |
+| FR-04 | Hero Skill trigger FLOW/after spells, jumlah klik dan jeda per hero | Implemented |
+| FR-05 | Worker gate opsional, Wall Upgrade More, Building/Hero/Troops dan Event After Home | Implemented |
+| FR-06 | Tools global: visual assets, role, flow, recovery, resolution, automation timing | Implemented |
+| FR-07 | Battle Popup dengan interval scan, cooldown dan prioritas per variant | Implemented |
+| FR-08 | MEmu native zoom, Ctrl+Wheel custom center dan Custom Pinch | Implemented; Custom Pinch experimental |
+| FR-09 | Dual Instance, start/stop independen, log dan session counters | Implemented |
+| FR-10 | Auto Restart dengan reset setelah battle berhasil; Remember Window Position | Implemented; verifikasi lokal terbaru belum tercatat |
+| FR-11 | Resource OCR Single Pass, cache visual, screenshot ADB efisien | Implemented; benchmark belum tersedia |
+| FR-12 | Redesign seluruh halaman Teal Gold dan kesamaan visual target minimal 98% | In progress |
+
+### Non-functional requirements
+- Dua runtime tetap terisolasi per device dan profil; Tools global terkunci selama salah satu runtime aktif.
+- STOP dan recovery harus tetap bekerja; tidak mengulang aksi yang sudah berhasil secara membabi buta.
+- Pertahankan backward compatibility konfigurasi dan penyimpanan atomik. Penghapusan data pengguna tidak menjadi bagian update source.
+- Seluruh fitur baru wajib memiliki tes regresi yang relevan dan catatan keterbatasan; pemeriksaan source tidak menggantikan native build/GUI test.
+
+## 2. Arsitektur dan konfigurasi
+
+| Bagian | Scope |
+|---|---|
+| Dashboard | Mode, target upgrade, spell mode, event: per profil; Battle Popup dan Remember Window Position adalah pengecualian global |
+| Settings | ADB path/port, resolution, loot threshold, pengaturan koneksi: per profil |
+| Lineup | Urutan, asset, qty, hero skill trigger/clicks/delay dan spell delay: per profil |
+| Tools | Automation, worker gate, visual assets, roles, flow, recovery, resolution: global |
+| Runtime | Dua worker independen, menggunakan konfigurasi saat START |
+| UI | MainWindow dan pages Qt; resource UI terpisah dari template vision pengguna |
+
+Struktur utama:
+- src/core/ — runtime, battle, OCR, vision, profile, asset dan store konfigurasi.
+- src/pages/ dan src/widgets/ — halaman dan komponen native Qt.
+- src/themes/ serta src/resources/themes/teal_gold/ — theme, token dan aset UI.
+- docs/design/ — [spesifikasi desain](docs/design/TEAL_GOLD_SPEC.md) dan [manifest aset](docs/design/ASSETS.md).
+- tests/ — tes source, C++ dan fixture; preview/ — referensi visual historis.
+- tools/Build-DeveloperOffline.ps1 — builder lokal.
+- data/ — data runtime lokal, di luar Git.
+
+Data profil berada di data/profiles.json; konfigurasi Tools di root key global_tools_automation dan data/global/. Migrasi Tools global lama menyimpan cadangan profiles.json.before-global-tools.bak sebelum mengadopsi konfigurasi dari profil aktif terakhir. Pengaturan lama tidak dihapus secara otomatis.
+
+## 3. Progress dan checkpoint historis
+
+| Checkpoint | Pencapaian | Referensi | Status |
+|---|---|---|---|
+| CP-01 | Baseline: dual instance, Tools global, Worker opsional, Wall Upgrade More, Lineup drag, Single Pass OCR dan Wall Home cleanup | [54129bb](https://github.com/atumbala29-del/melati-coc/commit/54129bbac49fcd6c345fe02e897ca65c9eaf7cce) | Implemented |
+| CP-02 | ADB screenshot langsung, shared visual cache 16 MiB/256 template, OCR stdin dan satu thread OpenCV | [360ea1a](https://github.com/atumbala29-del/melati-coc/commit/360ea1a111d00d9435810e9d50af5f31c77fcedc) | Implemented |
+| CP-03 | Custom Pinch empat titik dan perbaikan konflik macro Qt slots | [a8d0004](https://github.com/atumbala29-del/melati-coc/commit/a8d0004f7ea66c54d1748710696b3e713f534590), [736d207](https://github.com/atumbala29-del/melati-coc/commit/736d207efc074db08a423c85b911bd8034bdb9a0) | Experimental |
+| CP-04 | Battle Popup Throttle, elapsed-time wait, prioritas per variant | [8503739](https://github.com/atumbala29-del/melati-coc/commit/850373908336063799cbae89f0151595d433b515), [2ff081d](https://github.com/atumbala29-del/melati-coc/commit/2ff081df1803e2a22b9e38973b46cdd3556b2da8) | Implemented |
+| CP-05 | Auto Restart dihitung berturut-turut dan reset setelah completed battle | [01fa17b](https://github.com/atumbala29-del/melati-coc/commit/01fa17bb89c579f2515f5b9e7bf5168c5c4a6a95) | Implemented |
+| CP-06 | Teal Gold design system, 32 ikon, aset PNG dan komponen Qt | [0894eda](https://github.com/atumbala29-del/melati-coc/commit/0894eda3428766c7aae1ce707b18ae505607811e) | Implemented |
+| CP-07 | Main Window, sidebar, Dashboard Teal Gold | [1cff733](https://github.com/atumbala29-del/melati-coc/commit/1cff733105571f0b2fbb60b2493b1e04f21122cc), [d879f1d](https://github.com/atumbala29-del/melati-coc/commit/d879f1dfdd17bbf47cbee73d3d09b3479cbb52d1) | Implemented; visual acceptance pending |
+| CP-08 | Remember Window Position: native geometry, startup guard, save sebelum shutdown | [189ba26](https://github.com/atumbala29-del/melati-coc/commit/189ba267ea242fbfe20f33a4caf84cf5b195853a) | Implemented |
+| CP-09 | Hero Skill repeat count dan inter-click delay per hero | [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85) | Implemented |
+| CP-10 | Konsolidasi README/PRD/roadmap dan builder dokumentasi | Commit dokumen ini | Implemented setelah merge |
+
+## 4. Panduan fitur saat ini
+
+### Dual Instance
+Buka dua MEmu secara manual. Siapkan dua profil berbeda dengan port ADB aktual yang berbeda. Pilih profil utama dan profil kedua melalui Instances (Ctrl+6); START ALL menjadwalkan startup kedua setelah 1,5 detik. STOP ALL juga membatalkan start yang masih antre. Log utama ada di Log, log kedua di Instances. Jangan gunakan dua proses Melati pada device yang sama. Stop kedua runtime sebelum mengubah Tools atau profil/Lineup. Wall total tersimpan per profil; attack counter adalah jumlah battle yang mulai, bukan kemenangan; wall counter berdasarkan perintah pembayaran yang dikirim, bukan konfirmasi server.
+
+### OCR dan Upgrade
+Home/Enemy resource OCR menggunakan satu screenshot dan maksimal dua proses Tesseract (satu per resource), tanpa voting/recapture. OCR menggunakan PNG via stdin; confidence untuk diagnostik, bukan cutoff resource. Nilai kosong/malformed berbeda dari nol. Error Enemy OCR diteruskan ke Next; error Home OCR melewati upgrade Wall. Batas defensif resource Enemy 50.000.000 bukan batas resmi game. Tools > Resolution Setup > Diagnostics menyediakan pengujian crop sesuai resolusi.
+Worker Check default ON, berlaku global di Tools > Automation > Workers. Builder dipakai Wall/Building/Hero, Research untuk Troops. Atur aset indikator dan crop angka tersedia/total, tes dan simpan. OFF melewati worker OCR, tetapi tidak menghilangkan validasi target dan pembayaran.
+Wall hanya menggunakan Upgrade More. Flow memilih worker/target, menutup popup sesuai konfigurasi, dan membaca harga Gold/Elixir pada frame yang relevan. Harga RED/UNKNOWN tidak dianggap tombol pembayaran aktif. Warna dan crop disetel di Tools > Automation > Upgrade More. Wall cleanup mencari Home/Attack dan role Close Popup atau Exit Game Cancel; tidak mengirim Back buta. Jika Home tidak dapat dipastikan, runtime berhenti aman.
+
+### Battle Popup dan timing
+Tools > Automation > Timing > Battle Popup interval scan: 2,0 detik default (0,5–10). Scan normal menunggu interval setelah pemeriksaan sebelumnya selesai; cooldown per watcher; scan berantai setelah klik nyata, guard 10 aksi. Delay battle dihitung berdasarkan waktu aktual. Scan yang lambat masih dapat mengganggu delay pendek. Aset Battle Popup memiliki Priority 1–99 per gambar, termasuk Primary. Angka kecil menang; confidence tertinggi memutuskan jika priority sama. Semua gambar lama default Priority 1; Set Primary tidak mengubah priority.
+Legacy Wave timing default: select 250 ms, drop 160 ms, group 300 ms, 4 drop/grup. Konfirmasi ADB tidak membuktikan bahwa aksi diproses game.
+
+### Hero Skill (Lineup)
+FLOW mengikuti HERO_SKILL/legacy timer, nilai after-spells positif mengikuti jumlah spell yang turun. Klik skill 1–10 (default 1), delay 0–10 detik dengan step 0,1 (default 0,5). Delay hanya di antara klik, bukan setelah klik terakhir. Satu klik tidak menambah delay. Posisi di-resolve sekali per rangkaian; STOP diperiksa sebelum setiap klik, trigger duplikat tidak diputar ulang setelah klik pertama berhasil. Rangkaian dapat menunda tahap flow berikutnya; bukan scheduler paralel.
+
+### Zoom
+MEmu Native tetap default. Ctrl+Wheel memilih pusat dari screenshot dan menggunakan mouse Windows. Custom Pinch masih experimental: pilih 4 titik A-start, A-end, B-start, B-end yang bergerak mendekat dan tidak bersilangan, lalu tes satu gesture pada setiap emulator sebelum digunakan. Koordinat relatif; rotasi mapping 0/1/2/3; durasi dan pengulangan configurable. Memerlukan tepat satu touchscreen direct Protocol B dengan dua slot dan input node yang writable via ADB. Tidak mengubah root/permission otomatis; tidak memakai dua swipe biasa. Waktu aktual dapat lebih lama akibat overhead sendevent. Jika tidak kompatibel, pilih metode native secara manual.
+
+### Recovery dan posisi jendela
+Home Flow Retry berbeda dari Recovery Dashboard dan Auto Restart. Auto Restart default 3 (0–20), dihitung berturut-turut pada alur battle normal; reset setelah siklus selesai, bukan sekadar game berhasil dibuka. Recovery Dashboard tetap akumulatif. Remember Window Position menyimpan native Qt geometry dan fallback rectangle di data/global/window_state.json; simpan sebelum shutdown worker, jangan simpan startup/minimized geometry. Validasi restore lintas monitor dan DPI masih perlu dilakukan.
+
+## 5. Roadmap — target berikutnya
+
+Urutan prioritas di bawah adalah target kerja, bukan tanggal rilis atau hasil pengukuran. Jangan lanjut tahap besar sebelum checkpoint sebelumnya memenuhi acceptance criteria.
+
+| Prioritas | Checkpoint berikutnya | Target / exit criteria | Status |
+|---|---|---|---|
+| P0 | CP-11 Local build dan regression gate | Build Developer Offline berhasil; tidak ada error compile/link; EXE lokal dapat dibuka; data lama tetap utuh | Pending |
+| P0 | CP-12 Visual parity Dashboard | Bandingkan screenshot Qt dengan mockup pada ukuran/DPI sama; target SSIM >=0,98 pada area statis yang disepakati + inspeksi manual; tidak ada overlap, clipping atau kontrol hilang | Pending |
+| P1 | CP-13 UI consistency | Redesign Configuration, Lineup, Tools/Visual Assets, Instances, Log, dialog. Pertahankan handler dan runtime lock, akses pada 740x520 serta tampilan 1024x740 | Pending |
+| P1 | CP-14 Resource baseline | Ukur CPU/RAM per proses dan total, latency ADB/vision/OCR, waktu deployment dan peak memory pada 1 dan 2 emulator | Pending |
+| P1 | CP-15 Resource optimization | Evaluasi screenshot reuse yang aman, ROI, adaptive polling dan cache. Target awal usulan: CPU turun >=15% dari baseline pada workload sama, RAM tidak naik >5%, tanpa penurunan akurasi atau stabilitas | Proposed |
+| P1 | CP-16 Stability soak | Target usulan: 8 jam dual-instance tanpa crash, cross-device input atau pertumbuhan RAM tidak terkendali; STOP dan recovery tetap berfungsi | Proposed |
+| P2 | CP-17 Native OCR feasibility | Profiling Tesseract proses eksternal; pertimbangkan API C++ persistent/in-memory hanya bila dependency lokal dan pengukuran membuktikan manfaat | Deferred until benchmark |
+| P2 | CP-18 Diagnostics ringan | Reuse log dan timer yang ada; statistik latency, alasan error, bounded optional debug artifacts; tidak ada polling tambahan default | Proposed |
+| P3 | CP-19 Smart Deployment 2.0 | Ditunda sesuai keputusan produk; jangan menambah scan deployment pada fase efisiensi | Deferred |
+
+### Checklist penerimaan release
+
+- [ ] Windows MSVC/Qt Developer Offline build berhasil pada source terbaru.
+- [ ] Smoke test start/stop/attack, mode, profile CRUD dan round-trip config.
+- [ ] OCR Home/Enemy pada crop aktual: nol valid, angka salah/kosong ditangani sesuai flow.
+- [ ] Uji worker ON/OFF, Wall Add/Remove, pembayaran dan Home cleanup.
+- [ ] Uji Battle Popup OFF/ON, throttle dan priority saat beberapa variant tampil.
+- [ ] Uji Hero Skill 1/2/3 klik, delay berbeda, trigger after-spells dan STOP.
+- [ ] Uji Auto Restart gagal berturut-turut dan reset setelah completed battle.
+- [ ] Uji Remember Window Position close/reopen, resize, maximize, minimize, monitor berbeda.
+- [ ] Uji kedua emulator, port berbeda, log/counter independen, START ALL/STOP ALL dan runtime lock.
+- [ ] Uji Custom Pinch pada MEmu yang kompatibel; metode native tetap tersedia.
+- [ ] Screenshot per halaman pada DPI 100/125/150%, ukuran default dan compact; dokumentasikan hasil visual.
+- [ ] Rekam baseline dan hasil benchmark resource/soak test; tidak ada regresi yang belum diterima.
+
+Checklist di atas belum diklaim lulus untuk HEAD saat ini. Simpan hasil dengan commit SHA, versi emulator, resolusi, spesifikasi PC, durasi, log/screenshot yang sudah disanitasi dan expected vs actual. Jangan commit data atau screenshot pribadi pengguna.
+
+## 6. Build dan update lokal
+
+1. Tutup MelatiDeveloper.exe; backup data lokal di luar repository.
+2. Update source ke D:\Melati COC (git pull jika folder tersebut repository; jika tidak, ekstrak ZIP source dari GitHub dan overwrite file source). Pertahankan data, tools\vcpkg, tesseract, logo.png dan logo.ico lokal.
+3. Siapkan toolchain lokal yang sudah digunakan: Visual Studio 2022 Build Tools, CMake, Qt6 Widgets, OpenCV via vcpkg x64-windows-v143, dan Tesseract dengan eng.traineddata.
+4. Jalankan BUILD_DEVELOPER_OFFLINE.bat. Builder membuat staging, memakai data instalasi Developer yang ada jika tersedia, dan mempertahankan backup output sebelumnya.
+5. Buka D:\Final Bot Developer\MelatiDeveloper.exe (default; dapat berubah melalui MELATI_DEVELOPER_OUTPUT). Log build berada di logs\developer\<runId>\compile.log. Jangan pakai APPLY_AND_BUILD.bat untuk Developer Offline; itu jalur Public lama.
+
+~~~bat
+git pull origin main
+BUILD_DEVELOPER_OFFLINE.bat
+~~~
+
+Repository tidak berisi SDK atau data yang diperlukan untuk menghasilkan EXE langsung. GitHub hanya untuk source; kompilasi tetap lokal. Download source dari [main.zip](https://github.com/atumbala29-del/melati-coc/archive/refs/heads/main.zip) membutuhkan akses repository.
+
+## 7. Quality gate dan pemeliharaan dokumen
+
+Tes source tersedia di tests/test_*.py dan test_visual_rules.py; tes C++ dan visual fixture juga dipertahankan. Jalankan tes lokal yang relevan, kemudian native build dan pengujian runtime. Jangan menyatakan PASS berdasarkan keberadaan script saja. Catatan VERIFICATION_*, CHANGESET_*, SOURCE_SHA256SUMS.txt dan RELEASE_NOTES lama adalah artefak historis, bukan bukti/checksum untuk HEAD terbaru. Spesifikasi desain dan README fixture/preview tetap dipertahankan karena konteksnya khusus.
+
+Setiap perubahan berikutnya: catat commit, scope, fitur yang terdampak, hasil tes nyata, keterbatasan, dan status checkpoint di README.md ini. Gunakan status Proposed / In progress / Implemented / Verified / Deferred. Tidak perlu membuat README patch baru. Git history mempertahankan dokumen root sebelumnya.

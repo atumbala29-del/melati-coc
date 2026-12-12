@@ -97,7 +97,7 @@ try {
     Write-Host 'MELATI v1.0.0 - Developer Offline'
     Write-Host "Output: $OutputRoot"
     Write-Host 'Build memakai SDK dan dependency lokal yang sudah terpasang.'
-    foreach ($file in @('CMakeLists.txt', 'logo.png', 'logo.ico', 'README_DEVELOPER.txt', 'README_AUTOMATION.txt', 'README_WORKER_OCR_FIX.txt')) {
+    foreach ($file in @('CMakeLists.txt', 'logo.png', 'logo.ico', 'README.md')) {
         Require-File (Join-Path $SourceRoot $file)
     }
     foreach ($file in @($CMakePath, $qtDeploy, $toolchain,
@@ -168,11 +168,8 @@ try {
     foreach ($name in $runtimeDlls) { Copy-Item -LiteralPath (Join-Path $vcpkgBin $name) -Destination $stageRoot }
     Copy-Tree $tessSource (Join-Path $stageRoot 'tesseract') (Join-Path $logRoot 'copy-tesseract.log')
     Copy-Tree -From $dataSource -To (Join-Path $stageRoot 'data') -Log (Join-Path $logRoot 'copy-data.log') -UserData
-    Copy-Item -LiteralPath (Join-Path $SourceRoot 'README_DEVELOPER.txt') -Destination (Join-Path $stageRoot 'README.txt')
-    Copy-Item -LiteralPath (Join-Path $SourceRoot 'README_AUTOMATION.txt') -Destination (Join-Path $stageRoot 'README_AUTOMATION.txt')
-    Copy-Item -LiteralPath (Join-Path $SourceRoot 'README_WORKER_OCR_FIX.txt') -Destination (Join-Path $stageRoot 'README_WORKER_OCR_FIX.txt')
+    Copy-Item -LiteralPath (Join-Path $SourceRoot 'README.md') -Destination (Join-Path $stageRoot 'README.md')
 
-    Copy-Item -LiteralPath (Join-Path $SourceRoot 'README_UPGRADE_MORE.txt') -Destination (Join-Path $stageRoot 'README_UPGRADE_MORE.txt')
 
     Write-Host '[4/5] Verifikasi paket...'
     foreach ($file in @('MelatiDeveloper.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',

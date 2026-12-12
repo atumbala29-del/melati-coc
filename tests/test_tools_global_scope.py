@@ -25,7 +25,7 @@ assert 'return root.value("global_tools_automation").isObject()' in profile
 assert 'initialGlobalAutomation' in profile
 assert 'root.value("active_profile").toString("Default")' in profile
 assert 'profile.value("config").toObject().value("automation").toObject()' in profile
-assert 'profiles.json.before-global-tools.bak' in read('README_TOOLS_GLOBAL_20261123.txt')
+assert 'profiles.json.before-global-tools.bak' in read('README.md')
 assert 'm_storagePath + ".before-global-tools.bak"' in profile
 assert '!oldDocument.object().value("global_tools_automation").isObject()' in profile
 assert 'QLockFile lock(m_storagePath + ".lock")' in fn('bool ProfileManager::saveToolsAutomation','DashboardData ProfileManager::loadDashboard')
