@@ -1,5 +1,6 @@
 #pragma once
 // Presentation primitives for the Teal Gold UI.
+#include "Orbit.h"
 #include <QAbstractButton>
 #include <QVariant>
 #include <QColor>
@@ -117,7 +118,8 @@ inline QHBoxLayout *pageHeader(QVBoxLayout *page, const QString &title, const QS
 {
     page->setContentsMargins(13,12,12,10);
     page->setSpacing(10);
-    auto *header = new QHBoxLayout;
+    auto *banner = new Orbit::Banner;
+    auto *header = new QHBoxLayout(banner);
     header->setSpacing(9);
     auto *accent = new QFrame;
     accent->setObjectName("TgHeadingAccent");
@@ -130,7 +132,8 @@ inline QHBoxLayout *pageHeader(QVBoxLayout *page, const QString &title, const QS
     description->setWordWrap(true);
     copy->addWidget(description);
     header->addLayout(copy,1);
-    page->addLayout(header);
+    page->addWidget(banner);
+    banner->applyTheme();
     return header;
 }
 

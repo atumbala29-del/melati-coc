@@ -201,26 +201,17 @@ void coreTests()
     check(WallFlowStore::validate({}),"empty Wall remains disabled");
 }
 
-// Exercise the real sidebar and section picker. No ADB connection or runtime is started.
+// Exercise the real navigation and section picker. No ADB connection or runtime is started.
 void pageLayoutTests(MainWindow &window)
 {
     const QList<QByteArray> pages{"DashboardV2","ConfigPage","LineupPage","ToolsPage","LogPage","InstancesPage"};
     const auto buttons = window.findChildren<QToolButton *>("DesktopNavButton");
-    check(buttons.size()==pages.size(), "one sidebar button per page");
+    check(buttons.size()==pages.size(), "one navigation button per page");
     auto *navigation = buttons.first()->group();
     auto *picker = child<QComboBox>(&window,"ToolsSectionPicker");
     auto *stack = child<QStackedWidget>(&window,"ToolsContent");
     auto *tabs = child<QTabWidget>(&window,"AutomationTabs");
     check(navigation && picker->count()==12 && stack->count()==12, "all Tools sections accessible");
-
-    LineupItem hero, spell;
-    hero.type="HERO";
-    hero.category="heroes";
-    hero.heroSkillClicks=3;
-    spell.type="SPELL";
-    spell.category="spells";
-    spell.spellDelaySeconds=1.5;
-    child<LineupPage>(&window,"LineupPage")->setData({hero,spell});
 
     auto checkViewport = [&window](const QSize &size) {
         // Reflow on resize can also change the viewport when its scrollbar appears.
@@ -233,7 +224,7 @@ void pageLayoutTests(MainWindow &window)
     };
     for (int language : {0,1}) {
         child<QComboBox>(&window,"LanguageCombo")->setCurrentIndex(language);
-        check(UiLanguage::isEnglish()==(language==1), "sidebar language switch");
+        check(UiLanguage::isEnglish()==(language==1), "language switch");
         for (const QSize size : {QSize(740,520),QSize(1024,740)}) {
             window.resize(size);
             for (int i=0; i<pages.size(); ++i) {
@@ -242,7 +233,7 @@ void pageLayoutTests(MainWindow &window)
                 button->click();
                 checkViewport(size);
                 auto *page = child<QWidget>(&window,pages.at(i).constData());
-                check(button->isChecked() && page->isVisible(), "sidebar opens the correct page");
+                check(button->isChecked() && page->isVisible(), "navigation opens the correct page");
                 check(child<QLabel>(page,"DashboardHeading")->isVisible(), "page title visible");
                 if (i==2) {
                     auto *clicks = child<QSpinBox>(page,"LineupHeroClicksSpin");
@@ -254,6 +245,20 @@ void pageLayoutTests(MainWindow &window)
                         picker->setCurrentIndex(picker->findData(id));
                         checkViewport(size);
                         check(stack->currentIndex()==id && stack->currentWidget()->isVisible(), "Tools section ID mapping");
+                        if (id==0) {
+                            auto *drawer = child<QWidget>(page,"AssetCreateDrawer");
+                            QPushButton *add = nullptr;
+                            for (auto *candidate : page->findChildren<QPushButton *>())
+                                if (candidate->property("opensAssetForm").toBool()) add = candidate;
+                            check(add && add->isVisible(), "Add asset stays reachable");
+                            add->click();
+                            checkViewport(size);
+                            check(drawer->isVisible(), "asset form opens");
+                            for (auto *field : drawer->findChildren<QComboBox *>())
+                                check(field->parentWidget()->rect().contains(field->geometry()), "asset form field is not clipped");
+                            add->click();
+                            check(!drawer->isVisible(), "asset form closes");
+                        }
                         if (id!=11) continue;
                         for (int tab=0; tab<tabs->count(); ++tab) {
                             tabs->setCurrentIndex(tab);
@@ -321,7 +326,7 @@ void uiAndOcrTests(const QString &out)
     check(!WorkerReader::read(counter,screenFor(""),&assets,&vision,&ocr).ready(),"blank counter blocks worker gate");
     auto missing=counter;missing["asset_id"]="absent";check(!WorkerReader::read(missing,screenFor("1/6"),&assets,&vision,&ocr).ready(),"missing worker asset blocks gate");
     config=profiles.loadConfig();config.automation["builder"]=counter;auto a=targetFixture(id);a["name"]="Building fixture";auto b=a;b["name"]="Second fixture";config.automation["plans"]=QJsonObject{{"building",QJsonArray{a,b}}};check(profiles.saveToolsAutomation(config.automation),"shared target plans saved");
-    AutomationPage page(&profiles,&assets,&vision,&ocr);page.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());page.resize(590,420);page.show();QApplication::processEvents();
+    AutomationPage page(&profiles,&assets,&vision,&ocr);page.setStyleSheet(Orbit::style(Theme::styleFor(true)+TealGold::stylesheet()));page.resize(590,420);page.show();QApplication::processEvents();
     auto *workerToggle=child<QCheckBox>(&page,"CheckWorkerBeforeUpgrade");
     check(workerToggle->isChecked(),"Worker toggle defaults to ON in existing profiles");
     workerToggle->setChecked(false);
@@ -391,7 +396,7 @@ void uiAndOcrTests(const QString &out)
           "Zoom reset restores and persists native MEmu defaults");
     page.setRuntimeRunning(true);check(!child<QPushButton>(&page,"AutomationSave")->isEnabled()&&!tabs->isEnabled(),"automation controls locked while running");page.setRuntimeRunning(false);check(tabs->isEnabled(),"automation unlocks after Stop");
     for(int i=0;i<tabs->count();++i){tabs->setCurrentIndex(i);QApplication::processEvents();check(page.width()==590,"automation remains compact");check(page.grab().save(out+QString("/automation_tab_%1.png").arg(i)),"native automation preview saved");for(auto *sc:page.findChildren<QScrollArea *>())if(sc->isVisible())check(sc->horizontalScrollBar()->maximum()==0,"automation fits without horizontal scroll");}
-    DashboardPage dashboardPage(&profiles,&assets);dashboardPage.setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());dashboardPage.resize(590,450);dashboardPage.show();QApplication::processEvents();
+    DashboardPage dashboardPage(&profiles,&assets);dashboardPage.setStyleSheet(Orbit::style(Theme::styleFor(true)+TealGold::stylesheet()));dashboardPage.resize(590,450);dashboardPage.show();QApplication::processEvents();
     bool hasLegacyWallSwitch=false;
     for (auto *toggle : dashboardPage.findChildren<ToggleSwitch *>())
         hasLegacyWallSwitch |= toggle->accessibleName()==QStringLiteral("Upgrade Wall Banyak");
@@ -463,12 +468,58 @@ void uiAndOcrTests(const QString &out)
     MainWindow main;main.resize(720,520);main.show();QApplication::processEvents();
     check(main.grab().save(out+"/window_dashboard_en.png"),"full compact dashboard preview");
     auto *picker=main.findChild<QComboBox *>("ToolsSectionPicker");check(picker,"Tools section picker exists");picker->setCurrentIndex(picker->findData(11));
-    // Navigate via the real sidebar button.
+    // Navigate via the real Tools button.
     for(auto *button:main.findChildren<QToolButton *>("DesktopNavButton"))if(button->text()=="Tools")button->click();QApplication::processEvents();
     check(main.findChild<QWidget *>("AutomationPage")->isVisible(),"Tools navigation actually shows automation");
     check(main.grab().save(out+"/window_automation_en.png"),"full automation preview");
     child<QComboBox>(&main,"LanguageCombo")->setCurrentIndex(0);QApplication::processEvents();check(main.grab().save(out+"/window_automation_id.png"),"Indonesian full automation preview");
-    pageLayoutTests(main);
+    auto *theme = child<QComboBox>(&main,"ThemeCombo");
+    auto *navigation = child<QWidget>(&main,"OrbitNavigation");
+    auto *sidebar = child<QScrollArea>(&main,"TgSidebarScroll");
+    auto *profile = child<QComboBox>(&main,"ProfileCombo");
+    auto *active = child<QLineEdit>(&main,"ActiveProfileName");
+    const QString original = active->text();
+    auto *query = child<QLineEdit>(&main,"LogSearch");
+    check(UiLanguage::isOrbit() && theme->currentData()=="orbit", "Orbit is the initial design");
+    check(main.findChildren<Orbit::Banner *>().size()==6, "one native heading per page");
+    check(profile->count()>=2, "profile switch fixture exists");
+    auto select = [&](const QString &skin) {
+        theme->setCurrentIndex(theme->findData(skin));
+        for (int i=0; i<3; ++i) QApplication::processEvents();
+        const bool orbit = skin=="orbit";
+        check(theme->isVisible() && UiLanguage::isOrbit()==orbit, "theme switch available");
+        check(navigation->isVisible()==orbit && sidebar->isVisible()!=orbit, "only the selected navigation is visible");
+        check(main.findChildren<QToolButton *>("DesktopNavButton").size()==6, "navigation buttons reused");
+    };
+    // Seed once. The second pass must still show the original, unsaved rows.
+    LineupItem hero, spell;
+    hero.type="HERO";
+    hero.category="heroes";
+    hero.heroSkillClicks=3;
+    spell.type="SPELL";
+    spell.category="spells";
+    spell.spellDelaySeconds=1.5;
+    child<LineupPage>(&main,"LineupPage")->setData({hero,spell});
+
+    for (const QString &skin : QStringList{"orbit","teal_gold"}) {
+        select(skin);
+        pageLayoutTests(main);
+    }
+    main.resize(740,520);
+    child<QComboBox>(&main,"LanguageCombo")->setCurrentIndex(0);
+    profile->setCurrentIndex(profile->currentIndex()==0 ? 1 : 0);
+    const QString pending = profile->currentText();
+    query->setText("unsaved filter");
+    for (const QString &skin : QStringList{"orbit","teal_gold","orbit"}) {
+        select(skin);
+        check(main.minimumSizeHint().width()<=740, "compact profile selection fits");
+        check(profile->currentText()==pending && active->text()==original && profile->property("pending").toBool(),
+              "theme change does not load a pending profile");
+        check(query->text()=="unsaved filter" && child<QWidget>(&main,"InstancesPage")->isVisible(),
+              "changing appearance preserves current page and filter");
+        UiLanguage::initialize(QCoreApplication::applicationDirPath());
+        check(UiLanguage::isOrbit()==(skin=="orbit") && !UiLanguage::isEnglish(), "appearance and language persist together");
+    }
     main.close();
 }
 void upgradePriceTests(const QString &out)

@@ -131,11 +131,7 @@ MainWindow::MainWindow(QWidget *parent)
                qMax(minimumHeight(),qMin(height(),area.height()-36)));
     }
     qApp->setPalette(Theme::palette());
-    setStyleSheet(
-        Theme::styleFor(
-            UiLanguage::isModernSkin()
-        )
-    );
+    setStyleSheet(Theme::styleFor(true));
 
 #ifdef MELATI_LICENSE_ENFORCEMENT
     licenseManager = new LicenseManager(this);
@@ -677,7 +673,30 @@ MainWindow::MainWindow(QWidget *parent)
         }
     );
 
+    // Both layouts use the very same buttons, profile editor and page stack.
+    // Changing themes does not reload a profile or create a second runtime.
+    auto *top = new QFrame;
+    m_orbitBar = top;
+    top->setObjectName("OrbitNavigation");
+    auto *topLayout = new QHBoxLayout(top);
+    topLayout->setContentsMargins(15,0,15,0);
+    topLayout->setSpacing(10);
+    auto *symbol = new QLabel;
+    symbol->setProperty("uiLiteral",true);
+    symbol->setPixmap(Orbit::mark(2.0));
+    topLayout->addWidget(symbol);
+    m_orbitName = TealGold::label("MELATI","OrbitWordmark");
+    topLayout->addWidget(m_orbitName);
+    topLayout->addStretch(1);
+    auto *topStatus = Studio::label(QStringLiteral("BERHENTI"),"StatusStopped");
+    topStatus->setProperty("runtimeStatus",true);
+    topStatus->setAlignment(Qt::AlignCenter);
+    topStatus->setFixedWidth(114);
+    topStatus->setWordWrap(true);
+    topLayout->addWidget(topStatus,0,Qt::AlignVCenter);
+    rootLayout->addWidget(top);
     auto *sidebarScroll = new QScrollArea;
+    m_sidebarScroll = sidebarScroll;
     sidebarScroll->setObjectName("TgSidebarScroll");
     sidebarScroll->setWidgetResizable(true);
     sidebarScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -714,7 +733,8 @@ MainWindow::MainWindow(QWidget *parent)
     side->addWidget(m_navigationBar);
     side->addStretch(1);
     auto *castle = new QLabel;
-    castle->setPixmap(QPixmap(":/themes/teal_gold/backgrounds/castle.png"));
+    castle->setProperty("uiLiteral",true);
+    castle->setPixmap(QPixmap(":/themes/teal_gold/backgrounds/castle.png").scaledToHeight(46,Qt::SmoothTransformation));
     castle->setAlignment(Qt::AlignCenter);
     side->addWidget(castle);
     side->addWidget(m_commandBar);
@@ -774,8 +794,7 @@ MainWindow::MainWindow(QWidget *parent)
     );
 
     UiLanguage::apply(this);
-    applySkin(UiLanguage::isModernSkin(), false);
-
+    applySkin(UiLanguage::isOrbit(), false);
 
     // Restore after constructing the final layout, but before main() calls show().
     // Startup move/resize events must not overwrite the persisted coordinates.
@@ -965,6 +984,7 @@ void MainWindow::moveEvent(QMoveEvent *event)
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
+    sizeNavigation();
     scheduleWindowStateSave();
 }
 
@@ -1024,21 +1044,20 @@ QWidget *MainWindow::createCommandBar()
 {
     auto *topBar = new QFrame;
     topBar->setObjectName("DesktopCommandBar");
-    auto *layout = new QVBoxLayout(topBar);
+    auto *layout = new QGridLayout(topBar);
     layout->setContentsMargins(9,8,9,8);
     layout->setSpacing(6);
     m_profileControls = new QWidget;
-    auto *profileLayout = new QVBoxLayout(m_profileControls);
+    auto *profileLayout = new QGridLayout(m_profileControls);
     profileLayout->setContentsMargins(0,0,0,0);
     profileLayout->setSpacing(3);
-    profileLayout->addWidget(Studio::label(QStringLiteral("PROFIL"), "ModernTopFieldCaption"));
+    m_profileCaption = Studio::label(QStringLiteral("PROFIL"), "ModernTopFieldCaption");
     profileCombo = new Studio::ComboBox;
     profileCombo->setObjectName("ProfileCombo");
     profileCombo->setMinimumWidth(0);
     profileCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     profileCombo->setMinimumContentsLength(8);
     profileCombo->setToolTip(QStringLiteral("Pilih profil, lalu Muat."));
-    profileLayout->addWidget(profileCombo);
     auto *load = TealGold::button(QStringLiteral("MUAT"),"neutral","load");
     auto *save = TealGold::button(QStringLiteral("SIMPAN"),"gold","save");
     auto *newButton = TealGold::button(QStringLiteral("BARU"),"neutral","add");
@@ -1049,19 +1068,12 @@ QWidget *MainWindow::createCommandBar()
         button->setMinimumWidth(0);
         button->setIconSize(QSize(13,13));
     }
-    auto *grid = new QGridLayout;
-    grid->setSpacing(4);
-    grid->addWidget(load,0,0); grid->addWidget(save,0,1);
-    grid->addWidget(newButton,1,0); grid->addWidget(deleteButton,1,1);
-    grid->setColumnStretch(0,1); grid->setColumnStretch(1,1);
     connect(load,&QPushButton::clicked,this,&MainWindow::loadSelectedProfile);
     connect(save,&QPushButton::clicked,this,&MainWindow::saveSelectedProfile);
     connect(newButton,&QPushButton::clicked,this,&MainWindow::createNewProfile);
     connect(deleteButton,&QPushButton::clicked,this,&MainWindow::deleteSelectedProfile);
-    profileLayout->addLayout(grid);
     m_profileSelectionHint = Studio::label(QString(),"ProfilePendingBadge",true);
     m_profileSelectionHint->setProperty("uiLiteral",true);
-    profileLayout->addWidget(m_profileSelectionHint);
     save->setObjectName("SaveActiveProfileButton");
     load->setObjectName("LoadSelectedProfileButton");
     save->setToolTip(QStringLiteral("Simpan profil aktif."));
@@ -1075,10 +1087,82 @@ QWidget *MainWindow::createCommandBar()
     m_languageCombo->setMinimumWidth(0);
     m_languageCombo->setAccessibleName(QStringLiteral("BAHASA"));
     m_languageCombo->setCurrentIndex(UiLanguage::isEnglish() ? 1 : 0);
-    layout->addWidget(TealGold::label(QStringLiteral("BAHASA"),"TgCaption"));
-    layout->addWidget(m_languageCombo);
-    layout->addWidget(m_profileControls);
-    layout->addWidget(TealGold::label(QStringLiteral("Simpan otomatis aktif"),"TgCaption"));
+    auto *languageLabel = TealGold::label(QStringLiteral("BAHASA"),"TgCaption");
+    auto *autosave = TealGold::label(QStringLiteral("Simpan otomatis aktif"),"AutoSaveCaption");
+    m_autoSaveCaption = autosave;
+    m_themeCombo = new Studio::ComboBox;
+    m_themeCombo->setObjectName("ThemeCombo");
+    m_themeCombo->setAccessibleName("Tema");
+    m_themeCombo->setToolTip("Tema");
+    m_themeCombo->setProperty("uiLiteral",true);
+    m_themeCombo->addItem(TealGold::icon("position",QColor("#BFA7FF")),"Orbit","orbit");
+    m_themeCombo->addItem(TealGold::icon("position",QColor("#E5B94F")),"Teal Gold","teal_gold");
+    m_themeCombo->setCurrentIndex(UiLanguage::isOrbit() ? 0 : 1);
+
+    const auto arrange = [this,layout,profileLayout,languageLabel,autosave,
+                          load,save,newButton,deleteButton](bool orbit) {
+        // Remove only the layout items. Widgets retain focus policies, values and actions.
+        for (auto *grid : {layout,profileLayout}) {
+            while (grid->count()) delete grid->takeAt(0);
+            for (int i=0; i<grid->columnCount(); ++i) grid->setColumnStretch(i,0);
+        }
+        save->setIcon(TealGold::icon("save",orbit ? QColor("#C7B9FF") : QColor("#F8DB83")));
+        for (auto *button : {load,save,newButton,deleteButton})
+            button->setFixedHeight(orbit ? 29 : 27);
+        layout->setContentsMargins(orbit ? QMargins(16,8,16,8) : QMargins(9,8,9,8));
+        profileLayout->setSpacing(orbit ? 6 : 3);
+        languageLabel->setVisible(!orbit);
+        m_profileCaption->setVisible(!orbit || m_profileSelectionHint->isHidden());
+        m_languageCombo->setMinimumWidth(orbit ? 112 : 0);
+        m_themeCombo->setMinimumWidth(orbit ? 117 : 0);
+        if (orbit) {
+            // A pending selection replaces the caption instead of squeezing the actions.
+            profileLayout->addWidget(m_profileCaption,0,0);
+            profileLayout->addWidget(m_profileSelectionHint,0,0);
+            profileLayout->addWidget(profileCombo,0,1);
+            profileLayout->addWidget(load,0,2);
+            profileLayout->addWidget(save,0,3);
+            profileLayout->addWidget(newButton,0,4);
+            profileLayout->addWidget(deleteButton,0,5);
+            profileLayout->setColumnStretch(1,1);
+            layout->addWidget(m_profileControls,0,0);
+            layout->addWidget(autosave,0,1,Qt::AlignCenter);
+            layout->setColumnStretch(1,1);
+            layout->addWidget(m_languageCombo,0,2);
+            layout->addWidget(m_themeCombo,0,3);
+            autosave->setVisible(width()>=940);
+            profileCombo->setMinimumWidth(112);
+            m_profileControls->setMaximumWidth(588);
+        } else {
+            profileCombo->setMinimumWidth(0);
+            m_profileControls->setMaximumWidth(QWIDGETSIZE_MAX);
+            autosave->show();
+            profileLayout->addWidget(m_profileCaption,0,0,1,2);
+            profileLayout->addWidget(profileCombo,1,0,1,2);
+            profileLayout->addWidget(load,2,0);
+            profileLayout->addWidget(save,2,1);
+            profileLayout->addWidget(newButton,3,0);
+            profileLayout->addWidget(deleteButton,3,1);
+            profileLayout->addWidget(m_profileSelectionHint,4,0,1,2);
+            profileLayout->setColumnStretch(0,1);
+            profileLayout->setColumnStretch(1,1);
+            layout->addWidget(m_themeCombo,0,0);
+            layout->addWidget(languageLabel,1,0);
+            layout->addWidget(m_languageCombo,2,0);
+            layout->addWidget(m_profileControls,3,0);
+            layout->addWidget(autosave,4,0);
+        }
+    };
+    arrange(UiLanguage::isOrbit());
+    connect(m_themeCombo,qOverload<int>(&QComboBox::currentIndexChanged),this,[this,arrange](int index) {
+        if (index<0) return;
+        const bool orbit = m_themeCombo->currentData()=="orbit";
+        setUpdatesEnabled(false);
+        arrange(orbit);
+        applySkin(orbit);
+        setUpdatesEnabled(true);
+        m_themeCombo->setFocus(Qt::OtherFocusReason);
+    });
     connect(m_languageCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {
         UiLanguage::setCurrent(index == 1 ? UiLanguage::Language::English : UiLanguage::Language::Indonesian);
         UiLanguage::apply(this);
@@ -1103,9 +1187,53 @@ void MainWindow::setCurrentPage(int pageIndex)
 
 }
 
-void MainWindow::applySkin(bool, bool)
+void MainWindow::sizeNavigation()
 {
-    // The compact desktop shell applies to older skin preferences as well.
+    if (!m_orbitBar || !m_commandBar || !m_navigationBar) return;
+    const bool orbit = UiLanguage::isOrbit();
+    const bool compact = orbit && width()<900;
+    const bool shortWindow = orbit && height()<650;
+    const bool showHint = !orbit || width()>=940;
+    const int state = int(orbit) + 2*int(compact) + 4*int(shortWindow) + 8*int(showHint);
+    if (state==m_navigationState) return;
+    m_navigationState=state;
+    m_orbitName->setVisible(!compact);
+    m_autoSaveCaption->setVisible(showHint);
+    if (orbit) m_commandBar->layout()->setContentsMargins(shortWindow ? QMargins(10,5,10,5) : QMargins(16,8,16,8));
+    for (auto *banner : findChildren<Orbit::Banner *>()) banner->applyTheme(shortWindow);
+    for (auto *button : m_navigationGroup->buttons()) {
+        auto *tab = static_cast<QToolButton *>(button);
+        tab->setToolButtonStyle(compact ? Qt::ToolButtonTextOnly : Qt::ToolButtonTextBesideIcon);
+        tab->setSizePolicy(orbit ? QSizePolicy::Preferred : QSizePolicy::Expanding,QSizePolicy::Fixed);
+        tab->setFixedHeight(orbit ? (shortWindow ? 41 : 51) : 34);
+    }
+}
+
+void MainWindow::applySkin(bool orbit, bool persist)
+{
+    if (persist && !UiLanguage::setSkin(orbit ? UiLanguage::Skin::Orbit : UiLanguage::Skin::TealGold))
+        statusBar()->showMessage(UiLanguage::translate(
+            "Tema hanya berlaku untuk sesi ini. Pengaturan tidak dapat disimpan."),6000);
+
+    auto *heading = static_cast<QHBoxLayout *>(m_orbitBar->layout());
+    auto *side = static_cast<QVBoxLayout *>(m_sidebarScroll->widget()->layout());
+    auto *root = static_cast<QVBoxLayout *>(centralWidget()->layout());
+    auto *nav = static_cast<QBoxLayout *>(m_navigationBar->layout());
+    nav->setDirection(orbit ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+    nav->setSpacing(orbit ? 2 : 3);
+    if (orbit) {
+        heading->insertWidget(2,m_navigationBar,4);
+        root->addWidget(m_commandBar);
+    } else if (m_navigationBar->parentWidget()!=m_sidebarScroll->widget()) {
+        side->insertWidget(2,m_navigationBar);
+        side->addWidget(m_commandBar);
+    }
+    m_navigationBar->show();
+    m_commandBar->show();
+    m_sidebarScroll->setVisible(!orbit);
+    m_orbitBar->setVisible(orbit);
+    sizeNavigation();
+    dashboardPage->applyAppearance(orbit);
     QString style=Theme::styleFor(true);
     style.replace("#0B1521","#0B1D24",Qt::CaseInsensitive);
     style.replace("#101E2D","#0D232A",Qt::CaseInsensitive);
@@ -1114,7 +1242,7 @@ void MainWindow::applySkin(bool, bool)
     style.replace("#30465B","#31565E",Qt::CaseInsensitive);
     style.replace("#253A4D","#21434A",Qt::CaseInsensitive);
     style.replace("#D9B765","#E5B94F",Qt::CaseInsensitive);
-    setStyleSheet(style+TealGold::stylesheet());
+    setStyleSheet(Orbit::style(style+TealGold::stylesheet()));
     setCurrentPage(pages ? pages->currentIndex() : 0);
 }
 
@@ -1291,6 +1419,7 @@ void MainWindow::updateProfileState()
     if (m_profileSelectionHint) {
         m_profileSelectionHint->setText(UiLanguage::translate(QStringLiteral("Belum dimuat")));
         m_profileSelectionHint->setVisible(pending);
+        m_profileCaption->setVisible(!UiLanguage::isOrbit() || !pending);
     }
     if (m_activeProfileName) {
         if (m_activeProfileName->text() != active) {
@@ -1513,6 +1642,7 @@ void MainWindow::refreshInstanceControls()
     m_secondaryProfile->setEnabled(!b&&!pending&&!m_closing);
     if(m_profileControls)m_profileControls->setEnabled(!busy);
     if(m_languageCombo)m_languageCombo->setEnabled(!busy);
+    if(m_themeCombo)m_themeCombo->setEnabled(!busy);
     configPage->setEnabled(!busy); lineupPage->setEnabled(!busy);
     if(m_toolsLocked!=busy){m_toolsLocked=busy;toolsPage->setRuntimeRunning(busy);toolsPage->setEnabled(!busy);}
     if(m_closing&&!busy)QTimer::singleShot(0,this,[this](){close();});

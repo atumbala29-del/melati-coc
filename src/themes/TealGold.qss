@@ -8,7 +8,7 @@ QFrame#TgSidebar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #10283
 QFrame#TgCard { background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #142D35,stop:1 #0F252D); border: 1px solid #31565E; border-radius: 8px; }
 QLabel#TgTitle { font-size: 22px; font-weight: 700; }
 QLabel#TgSection { font-size: 14px; font-weight: 600; }
-QLabel#TgCaption { color: #B7C9CD; font-size: 10px; }
+QLabel#TgCaption, QLabel#AutoSaveCaption { color: #B7C9CD; font-size: 10px; }
 QLabel#TgMetric { font-size: 14px; font-weight: 600; }
 QLabel#TgStatus { color: #70E9DE; border: 1px solid #00A99A; border-radius: 12px; padding: 4px 8px; background: #103A3C; font-weight: 600; }
 QLabel#TgStatus[active="false"] { color: #B7C9CD; border-color: #52676D; background: #20343B; }

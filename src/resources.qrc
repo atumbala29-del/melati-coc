@@ -45,4 +45,7 @@
     <file alias="tokens.json">resources/themes/teal_gold/tokens.json</file>
     <file alias="TealGold.qss">themes/TealGold.qss</file>
   </qresource>
+  <qresource prefix="/themes/orbit">
+    <file alias="Orbit.qss">themes/Orbit.qss</file>
+  </qresource>
 </RCC>

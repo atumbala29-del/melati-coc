@@ -32,6 +32,10 @@ struct Translation
 };
 
 constexpr std::array kTranslations = {
+    Translation{"Perangkat", "Device"},
+    Translation{"Tema", "Theme"},
+    Translation{"Tema hanya berlaku untuk sesi ini. Pengaturan tidak dapat disimpan.",
+                "Theme applies only to this session. Settings could not be saved."},
     Translation{"5 menit terakhir","Last 5 minutes"},
     Translation{"Belum ada log dalam sesi ini.","No logs in this session yet."},
     Translation{"Tidak ada log yang cocok dengan filter.","No logs match the current filters."},
@@ -472,7 +476,7 @@ constexpr std::array kTranslations = {
     Translation{"JEDA", "DELAY"},
     Translation{"Tools & Otomasi", "Tools & Automation"},
     Translation{"PENGATURAN VISUAL", "VISUAL SETUP"},
-    Translation{"Atur aset, deployment, flow, dan diagnostik.", "Manage assets, deployment, flows, and diagnostics."},
+    Translation{"Kelola aset, flow, dan diagnostik.", "Manage assets, flows, and diagnostics."},
     Translation{"Aset Visual", "Visual Assets"},
     Translation{"Peran Sistem", "System Roles"},
     Translation{"Recovery", "Recovery"},
@@ -488,7 +492,7 @@ constexpr std::array kTranslations = {
     Translation{"KATEGORI", "CATEGORY"},
     Translation{"PERAN SISTEM (OPSIONAL)", "SYSTEM ROLE (OPTIONAL)"},
     Translation{"TINGKAT KEYAKINAN", "CONFIDENCE"},
-    Translation{"CAPTURE & TAMBAH ASET", "CAPTURE & ADD ASSET"},
+    Translation{"CAPTURE && TAMBAH ASET", "CAPTURE && ADD ASSET"},
     Translation{"SCAN LINEUP AKTIF", "SCAN ACTIVE LINEUP"},
     Translation{"Capture, crop, lalu tekan Enter.", "Capture, crop, then press Enter."},
     Translation{"Peran Visual Sistem", "System Visual Roles"},
@@ -678,7 +682,7 @@ constexpr std::array kTranslations = {
 };
 
 UiLanguage::Language g_language = UiLanguage::Language::Indonesian;
-UiLanguage::Skin g_skin = UiLanguage::Skin::Modern;
+UiLanguage::Skin g_skin = UiLanguage::Skin::Orbit;
 QString g_settingsPath;
 bool g_applying = false;
 
@@ -706,9 +710,9 @@ bool saveUiSettings()
             : QStringLiteral("id");
 
     root[QStringLiteral("skin")] =
-        g_skin == UiLanguage::Skin::Modern
-            ? QStringLiteral("modern")
-            : QStringLiteral("classic");
+        g_skin == UiLanguage::Skin::Orbit
+            ? QStringLiteral("orbit")
+            : QStringLiteral("teal_gold");
 
     QDir().mkpath(
         QFileInfo(g_settingsPath)
@@ -854,6 +858,7 @@ void UiLanguage::initialize(const QString &applicationDirectory)
         QStringLiteral("data/global/ui_settings.json")
     );
 
+    g_skin = Skin::Orbit;
     QFile file(g_settingsPath);
     if (!file.open(QIODevice::ReadOnly))
         return;
@@ -868,7 +873,9 @@ void UiLanguage::initialize(const QString &applicationDirectory)
         ? Language::English
         : Language::Indonesian;
 
-    g_skin = Skin::Modern;
+    // Earlier builds always used "modern", regardless of the selected appearance.
+    g_skin = root.value(QStringLiteral("skin")).toString() == QStringLiteral("teal_gold")
+        ? Skin::TealGold : Skin::Orbit;
 }
 
 void UiLanguage::install(QApplication *application)
@@ -901,9 +908,9 @@ UiLanguage::Skin UiLanguage::skin()
     return g_skin;
 }
 
-bool UiLanguage::isModernSkin()
+bool UiLanguage::isOrbit()
 {
-    return g_skin == Skin::Modern;
+    return g_skin == Skin::Orbit;
 }
 
 bool UiLanguage::setSkin(Skin skin)

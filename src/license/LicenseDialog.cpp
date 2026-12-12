@@ -61,7 +61,7 @@ LicenseDialog::LicenseDialog(
     setModal(true);
     setMinimumWidth(420);
     setMaximumWidth(500);
-    setStyleSheet(Theme::styleFor(true)+TealGold::stylesheet());
+    setStyleSheet(Orbit::style(Theme::styleFor(true)+TealGold::stylesheet()));
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 14, 16, 14);

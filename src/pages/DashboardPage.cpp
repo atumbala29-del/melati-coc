@@ -130,6 +130,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     auto *overview = new TealGold::CardGrid(scrollArea->viewport());
     overview->setSpacing(9);
     auto *game=TealGold::card();
+    game->setProperty("overview","game");
     auto *gameLayout=static_cast<QVBoxLayout *>(game->layout());
     auto *gameRow=new QHBoxLayout;
     auto *townhall=new QLabel;
@@ -143,6 +144,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     game->setMinimumHeight(104);
     overview->addWidget(game,23);
     auto *edition=TealGold::card();
+    edition->setProperty("overview","edition");
     auto *editionLayout=static_cast<QVBoxLayout *>(edition->layout());
 #ifdef MELATI_DEVELOPER_OFFLINE
     heading(editionLayout,QStringLiteral("Edisi"),"license");
@@ -177,6 +179,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     contextLayout->addStretch();
     overview->addWidget(contextCard,23);
     auto *session=TealGold::card();
+    session->setProperty("overview","session");
     auto *sessionLayout=static_cast<QVBoxLayout *>(session->layout());
     heading(sessionLayout,QStringLiteral("Sesi"),"stats");
     auto *stats=new QGridLayout;
@@ -204,6 +207,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     m_sessionRecoveryCount->setToolTip(QStringLiteral("Aksi pemulihan popup, foreground, dan restart CoC."));
     m_sessionWallCount->setToolTip(QStringLiteral("Total upgrade Wall untuk profil aktif, berdasarkan klik pembayaran yang dikirim; bukan verifikasi server."));
     auto *hero=makeCard("DashboardHero");
+    m_controlCard = hero;
     auto *heroLayout=Studio::cardLayout(hero,11);
     auto *heroTop=new QHBoxLayout;
     auto *playGlyph=new QLabel;
@@ -271,6 +275,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     };
 
     auto *modeCard = makeCard("DashboardSectionCard");
+    m_modeCard = modeCard;
     auto *modeLayout = Studio::cardLayout(modeCard,11);
     modeLayout->setSpacing(9);
     heading(modeLayout,QStringLiteral("Mode Serangan"),"attack");
@@ -351,6 +356,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
 
     // Preserve existing features, but reduce clutter in the default view.
     auto *advancedCard = makeCard("DashboardSectionCard");
+    m_advancedCard = advancedCard;
     auto *advancedLayout = Studio::cardLayout(advancedCard,11);
     m_advancedButton = new QPushButton(QStringLiteral("PENGATURAN TAMBAHAN   ▾"));
     m_advancedButton->setObjectName("DashDisclosure");
@@ -683,6 +689,26 @@ void DashboardPage::reloadFromProfile()
 
     refreshSpellDropMode();
     refreshBattlePopupWatcher();
+}
+
+void DashboardPage::applyAppearance(bool orbit)
+{
+    // The horizontal navigation and dock leave less height for the dashboard.
+    for (auto *panel : {m_controlCard,m_modeCard,m_upgradeCard,m_advancedCard})
+        panel->layout()->setContentsMargins(orbit ? QMargins(12,8,12,8) : QMargins(11,11,11,11));
+    if (auto *body = findChild<QWidget *>("DashboardV2Content")) {
+        body->layout()->setSpacing(orbit ? 8 : 10);
+        body->layout()->setContentsMargins(orbit ? QMargins(13,10,12,8) : QMargins(13,12,12,10));
+    }
+    m_modeCard->layout()->setSpacing(orbit ? 5 : 9);
+    m_modeCard->setMinimumHeight(orbit ? 146 : 176);
+    m_controlCard->setMinimumHeight(orbit ? 82 : 96);
+    m_upgradeCard->setMinimumHeight(orbit ? 119 : 140);
+    m_advancedCard->setMinimumHeight(orbit ? 119 : 140);
+#ifdef MELATI_DEVELOPER_OFFLINE
+    // The same local-edition information remains in the overview and status bar.
+    if (auto *footer = findChild<QWidget *>("DashboardFooterStrip")) footer->setVisible(!orbit);
+#endif
 }
 
 void DashboardPage::setProfileContext(const QString &name, const ConfigData &config)

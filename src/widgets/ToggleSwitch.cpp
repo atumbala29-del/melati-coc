@@ -1,4 +1,5 @@
 #include "ToggleSwitch.h"
+#include "../UiLanguage.h"
 
 #include <QPainter>
 #include <QPaintEvent>
@@ -31,16 +32,16 @@ void ToggleSwitch::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const QRectF trackRect(1.0, 2.0, width() - 2.0, height() - 4.0);
-    // Green indicates enabled state; amber identifies primary actions.
+    const bool orbit = UiLanguage::isOrbit();
     const QColor trackColor = isChecked()
-        ? QColor(QStringLiteral("#009F91"))
-        : QColor(QStringLiteral("#344D55"));
+        ? QColor(orbit ? "#6261E8" : "#009F91")
+        : QColor(orbit ? "#273047" : "#344D55");
     const QColor borderColor = hasFocus()
-        ? QColor(QStringLiteral("#D9B765"))
+        ? QColor(orbit ? "#9EF6FF" : "#D9B765")
         : (
             isChecked()
-                ? QColor(QStringLiteral("#00CDBB"))
-                : QColor(QStringLiteral("#4A5D70"))
+                ? QColor(orbit ? "#A29CFF" : "#00CDBB")
+                : QColor(orbit ? "#475272" : "#4A5D70")
         );
 
     painter.setPen(QPen(borderColor, 1.0));
@@ -56,6 +57,6 @@ void ToggleSwitch::paintEvent(QPaintEvent *event)
     painter.setPen(Qt::NoPen);
     painter.setBrush(isEnabled()
         ? QColor(QStringLiteral("#FFFFFF"))
-        : QColor(QStringLiteral("#718498")));
+        : QColor(orbit ? "#8892AB" : "#718498"));
     painter.drawEllipse(knobRect);
 }

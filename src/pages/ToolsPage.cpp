@@ -45,6 +45,7 @@
 #include <QSaveFile>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
 #include <QSizePolicy>
 #include <QStackedWidget>
@@ -563,7 +564,7 @@ void ToolsPage::buildUi()
 {
     setObjectName("ToolsPage");
     auto *root = new QVBoxLayout(this);
-    auto *header = TealGold::pageHeader(root,"Tools","Atur aset, deployment, flow, dan diagnostik.");
+    auto *header = TealGold::pageHeader(root,"Tools","Kelola aset, flow, dan diagnostik.");
     auto *section = new Studio::ComboBox;
     section->setObjectName("ToolsSectionPicker");
     section->setAccessibleName("Bagian");
@@ -617,12 +618,22 @@ QWidget *ToolsPage::buildAssetsPage()
     m_assetFilter->addItem(QStringLiteral("Semua kategori"),QString());
     for(const auto &category:{"troops","heroes","spells","buttons","ui","collectors","other"})m_assetFilter->addItem(assetCategoryTitle(category),QString::fromLatin1(category));
     auto *add=Studio::action(QStringLiteral("Tambah aset"),Studio::Plus,"PrimaryButton");add->setCheckable(true);
+    add->setProperty("opensAssetForm",true);
     auto *scan=Studio::iconAction(Studio::Target,QStringLiteral("SCAN LINEUP AKTIF"));
     toolbar->addWidget(m_assetSearch,1);toolbar->addWidget(m_assetFilter);toolbar->addWidget(add);toolbar->addWidget(scan);
     panel->addLayout(toolbar);
     layout->addWidget(searchPanel);
     connect(scan,&QPushButton::clicked,this,&ToolsPage::scanActiveLineup);
 
+    // The creation form must keep its natural height even with the shorter
+    // viewport under the horizontal navigation. Leave search and Add visible.
+    auto *assetBody = new QWidget;
+    auto *browserLayout = new QVBoxLayout(assetBody);
+    browserLayout->setContentsMargins(0,0,0,0);
+    browserLayout->setSpacing(9);
+    auto *assetScroll = TealGold::scroll(assetBody);
+    assetScroll->setObjectName("AssetBodyScroll");
+    layout->addWidget(assetScroll,1);
     auto *formCard=card("AssetCreateDrawer");auto *formLayout=Studio::cardLayout(formCard,8);
     TealGold::section(formLayout,"add","Tambah aset");
     auto *form=new QGridLayout;form->setSpacing(7);form->setColumnStretch(0,1);form->setColumnStretch(1,1);
@@ -633,9 +644,12 @@ QWidget *ToolsPage::buildAssetsPage()
     form->addWidget(field("NAMA",m_assetName),0,0);form->addWidget(field("KATEGORI",m_assetCategory),0,1);
     form->addWidget(field("PERAN SISTEM (OPSIONAL)",m_assetRole),1,0);form->addWidget(field("TINGKAT KEYAKINAN",m_assetConfidence),1,1);
     formLayout->addLayout(form);
-    auto *capture=Studio::action(QStringLiteral("CAPTURE & TAMBAH ASET"),Studio::Capture,"PrimaryButton");
-    formLayout->addWidget(capture);layout->addWidget(formCard);formCard->hide();
-    connect(add,&QPushButton::toggled,formCard,&QWidget::setVisible);
+    auto *capture=Studio::action(QStringLiteral("CAPTURE && TAMBAH ASET"),Studio::Capture,"PrimaryButton");
+    formLayout->addWidget(capture);browserLayout->addWidget(formCard);formCard->hide();
+    connect(add,&QPushButton::toggled,formCard,[formCard,assetScroll](bool open) {
+        formCard->setVisible(open);
+        assetScroll->verticalScrollBar()->setValue(0);
+    });
     connect(capture,&QPushButton::clicked,this,&ToolsPage::captureAndAddAsset);
 
     auto *splitter=new QSplitter(Qt::Horizontal);splitter->setObjectName("AssetBrowser");splitter->setChildrenCollapsible(false);splitter->setHandleWidth(6);
@@ -653,7 +667,8 @@ QWidget *ToolsPage::buildAssetsPage()
     auto *detailHost=new QWidget;m_assetRows=new QVBoxLayout(detailHost);m_assetRows->setContentsMargins(0,0,0,0);
     auto *detailScroll=scrollFor(detailHost);detailScroll->setObjectName("AssetDetailsScroll");inspectorLayout->addWidget(detailScroll);
     splitter->addWidget(inspector);splitter->setStretchFactor(0,1);splitter->setStretchFactor(1,0);splitter->setSizes({480,304});
-    layout->addWidget(splitter,1);
+    splitter->setMinimumHeight(152);
+    browserLayout->addWidget(splitter,1);
 
     connect(m_assetTree,&QTreeWidget::currentItemChanged,this,[this](QTreeWidgetItem *item,QTreeWidgetItem *) {
         showAssetDetails(item?item->data(0,Qt::UserRole).toString():QString());

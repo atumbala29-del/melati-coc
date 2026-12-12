@@ -11,6 +11,7 @@ class QCloseEvent;
 class QButtonGroup;
 class QMoveEvent;
 class QResizeEvent;
+class QScrollArea;
 class QTimer;
 class RuntimeEngine;
 class QPushButton;
@@ -63,10 +64,17 @@ private:
 
     QComboBox *profileCombo = nullptr;
     QComboBox *m_languageCombo = nullptr;
+    QComboBox *m_themeCombo = nullptr;
+    QScrollArea *m_sidebarScroll = nullptr;
+    QWidget *m_orbitBar = nullptr;
+    QLabel *m_orbitName = nullptr;
+    QLabel *m_autoSaveCaption = nullptr;
+    int m_navigationState = -1;
     QWidget *m_navigationBar = nullptr;
     QWidget *m_commandBar = nullptr;
     QWidget *m_profileControls = nullptr;
     QLineEdit *m_activeProfileName = nullptr;
+    QLabel *m_profileCaption = nullptr;
     QLabel *m_profileSelectionHint = nullptr;
     QLabel *m_profileSaveState = nullptr;
     QSet<QString> m_failedProfileSections;
@@ -124,7 +132,8 @@ private:
     QWidget *createNavigationBar();
     QWidget *createCommandBar();
     void setCurrentPage(int pageIndex);
-    void applySkin(bool modern, bool persist = true);
+    void applySkin(bool orbit, bool persist = true);
+    void sizeNavigation();
     QString windowStatePath() const;
     void loadWindowState();
     void saveWindowState();

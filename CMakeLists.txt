@@ -29,6 +29,8 @@ endif()
 add_executable(Melati WIN32
     src/main.cpp
     src/resources.qrc
+    src/themes/Orbit.cpp
+    src/themes/Orbit.h
 
     src/MainWindow.h
     src/MainWindow.cpp
@@ -189,6 +191,7 @@ option(MELATI_SCROLL_TESTS "Build scroll and Wall Flow regression tests" OFF)
 if(MELATI_SCROLL_TESTS)
     enable_testing()
     add_executable(MelatiScrollTests tests/scroll_tests.cpp src/resources.qrc
+        src/themes/Orbit.cpp src/themes/Orbit.h
         src/core/ScrollStep.cpp src/core/WallFlowStore.cpp
         src/widgets/ScrollStepDialog.cpp src/pages/WallFlowPage.cpp src/UiLanguage.cpp)
     target_link_libraries(MelatiScrollTests PRIVATE Qt6::Widgets)

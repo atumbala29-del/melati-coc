@@ -25,6 +25,7 @@ public:
     DashboardData currentData() const;
     void setData(const DashboardData &dashboard);
     void reloadFromProfile();
+    void applyAppearance(bool orbit);
     void setProfileContext(const QString &name, const ConfigData &config);
     void setRememberWindowPositionEnabled(bool enabled);
     bool rememberWindowPositionEnabled() const;
@@ -90,6 +91,9 @@ private:
     QLabel *m_sessionWallCount = nullptr;
 
     // Dashboard 2.0 presentation state; config still comes from DashboardData.
+    QWidget *m_controlCard = nullptr;
+    QWidget *m_modeCard = nullptr;
+    QWidget *m_advancedCard = nullptr;
     QWidget *m_upgradeCard = nullptr;
     QWidget *m_rankSettingsCard = nullptr;
     QWidget *m_advancedPanel = nullptr;

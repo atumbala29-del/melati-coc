@@ -1,0 +1,132 @@
+/* Orbit. The same layout controls, input affordances and keyboard bindings are
+   used in both themes. All contrast and geometry below are theme-specific. */
+QMainWindow, QWidget#TealGoldRoot, QWidget#AppBody, QFrame#ContentArea, QWidget#DashboardV2Content {
+    background:#090D1B;
+}
+QFrame#OrbitNavigation {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #141735,stop:0.33 #0F1328,stop:1 #11152B);
+    border:0; border-bottom:1px solid #31385B;
+}
+QWidget#TealGoldRoot QLabel#OrbitWordmark {
+    font-family:"Segoe UI","DejaVu Sans",sans-serif; font-size:17px; font-weight:700; color:#EFF4FF;
+}
+QFrame#OrbitNavigation QToolButton#DesktopNavButton {
+    padding:0 8px; color:#B2BBD9; background:transparent; border:0;
+    border-top:2px solid transparent; border-bottom:2px solid transparent; border-radius:0; font-size:12px;
+}
+QFrame#OrbitNavigation QToolButton#DesktopNavButton:hover { color:#FFFFFF; background:#1D2546; }
+QFrame#OrbitNavigation QToolButton#DesktopNavButton:checked {
+    color:#BDFAFF; border-bottom:2px solid #76F6FF;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #10152D,stop:.67 #1A2C53,stop:1 #244577);
+}
+QFrame#OrbitNavigation QToolButton#DesktopNavButton:focus { border-top-color:#A798FF; }
+QFrame#OrbitNavigation QLabel#StatusStopped, QFrame#OrbitNavigation QLabel#StatusReady {
+    font-size:10px; font-weight:700; padding:5px 4px; border-radius:10px;
+    background:#1C243F; border:1px solid #3F4B6F; color:#BFCAE6;
+}
+QFrame#OrbitNavigation QLabel#StatusReady { color:#6CFFD4; border-color:#218D7A; background:#102F3B; }
+QFrame#DesktopCommandBar {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #131A31,stop:1 #151835);
+    border:none; border-top:1px solid #354066; border-radius:0;
+}
+QFrame#DesktopCommandBar QPushButton { padding:2px 5px; min-height:21px; font-size:11px; }
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton { background:#373168; border-color:#9385E9; color:#E2D7FF; }
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton:hover:enabled { background:#514490; }
+QFrame#DesktopCommandBar QComboBox { font-size:12px; padding-left:8px; }
+QFrame#DesktopCommandBar QComboBox#ThemeCombo { background:#231E4A; color:#D8C9FF; border-color:#7565C5; font-weight:600; }
+QFrame#DesktopCommandBar QComboBox#ProfileCombo[pending="true"] { border:1px solid #F3C277; }
+QLabel#AutoSaveCaption { color:#A3B4D8; font-size:11px; }
+QFrame#DesktopCommandBar QLabel#ProfilePendingBadge { color:#FFE190; font-size:10px; min-width:52px; }
+QStatusBar { background:#0A0D1D; border-top:1px solid #1F2642; }
+QStatusBar::item { border:none; }
+QStatusBar QLabel, QStatusBar QLineEdit#ActiveProfileName { color:#ACB8D9; font-size:10px; }
+QStatusBar QLabel#ProfileSaveState[failed="false"] { color:#6EF1CC; }
+QStatusBar QLabel#ProfileSaveState[failed="true"] { color:#FF8DAB; }
+
+QWidget#PageBanner QLabel#DashboardHeading { font-size:25px; font-weight:700; color:#F8FAFF; }
+QWidget#PageBanner QLabel#DashboardSubtext { font-size:12px; color:#C1CCED; }
+QFrame#TgProfilePill { background:#151935; border:1px solid #7068A9; border-radius:12px; }
+QFrame#TgProfilePill QLabel#DashboardContextValue { color:#E7DDFF; font-size:11px; }
+QWidget#TealGoldRoot QPushButton#PrimaryButton[opensAssetForm="true"]:checked { color:#122047; background:#C4BDFF; border-color:#ECE7FF; }
+QWidget#TealGoldRoot QComboBox#ToolsSectionPicker { background:#152246; border-color:#708DDA; color:#EFF5FF; }
+QFrame#TgCard, QFrame#Card, QFrame#TgCounter, QFrame#DashboardContext, QFrame#DashboardSectionCard,
+QFrame#DashboardUpgradeTargetsCard, QFrame#ToolsRaisedCard, QFrame#LicenseHero, QFrame#AssetInspector {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #191F3A, stop:1 #10172C);
+    border:1px solid #313C60; border-radius:11px;
+}
+QFrame#TgCard[overview="game"] { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #272251,stop:1 #141A35); border-color:#514782; }
+QFrame#TgCard[overview="session"] { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #192A4D,stop:1 #11172E); border-color:#355681; }
+QFrame#DashboardHero {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:.25,stop:0 #202858,stop:.61 #1A1B39,stop:1 #251C47);
+    border:1px solid #504989; border-radius:12px;
+}
+QLabel#TgSection, QLabel#DashboardSectionTitle { font-size:14px; color:#F3F6FF; }
+QLabel#DashboardContextKey, QLabel#DashboardStatCaption { font-size:10px; color:#A9B6DB; }
+QLabel#SessionDuration,QLabel#SessionAttackCount,QLabel#SessionWallCount,QLabel#SessionRecoveryCount,
+QLabel#TgReadout, QLabel#DashboardContextValue, QLabel#TgCount {
+    font-family:"Cascadia Mono","Consolas","DejaVu Sans Mono",monospace; color:#EAF3FF;
+}
+QLabel#SessionDuration, QLabel#TgCount { color:#8AEFFF; }
+QLabel#RuntimeStateBadge { background:#29325B; color:#D9E1FF; border-color:#596DAD; }
+QLabel#RuntimeStateBadge[running="true"] { background:#113345; color:#79FFDF; border-color:#289A82; }
+QPushButton#DashStartButton:enabled, QPushButton#TgButton[variant="gold"]:enabled {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:.25,stop:0 #85FAF9,stop:1 #91A5FF);
+    border:1px solid #9DEAFF; color:#091026; font-weight:700;
+}
+QPushButton#DashStartButton:hover:enabled, QPushButton#TgButton[variant="gold"]:hover:enabled { background:#B4FFFF; }
+QPushButton#DashStartButton:pressed:enabled, QPushButton#TgButton[variant="gold"]:pressed:enabled { background:#6AB6EF; }
+QPushButton#DashAttackButton:enabled, QPushButton#TgButton[variant="teal"]:enabled {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:.1,stop:0 #272956,stop:1 #38285E);
+    border:1px solid #9887FF; color:#F0EBFF;
+}
+QPushButton#DashAttackButton:hover:enabled, QPushButton#TgButton[variant="teal"]:hover:enabled { background:#443683; }
+QPushButton#DashAttackButton:pressed:enabled { background:#211C4A; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:checked,
+QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:checked,
+QWidget#DashboardV2Content QPushButton#DashboardModeRank:checked,
+QWidget#DashboardV2Content QPushButton#DashboardAfterFarm:checked:enabled,
+QWidget#DashboardV2Content QPushButton#DashboardAfterUpgrade:checked:enabled,
+QWidget#DashboardV2Content QPushButton#PillButton:checked {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #383584,stop:1 #293E80);
+    border:1px solid #958BFF; color:#FFFFFF;
+}
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:disabled,
+QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:disabled,
+QWidget#DashboardV2Content QPushButton#DashboardModeRank:disabled,
+QWidget#DashboardV2Content QPushButton#PillButton:disabled { border-color:#334066; background:#1E2843; color:#93A1C0; }
+QWidget#DashboardV2Content QPushButton#DashboardModeUpgradeFarm:checked:disabled,
+QWidget#DashboardV2Content QPushButton#DashboardModeFarmOnly:checked:disabled,
+QWidget#DashboardV2Content QPushButton#DashboardModeRank:checked:disabled,
+QWidget#DashboardV2Content QPushButton#PillButton:checked:disabled { border-color:#786FC2; background:#2F3066; color:#C9C9EE; }
+QFrame#DashOptionRow, QFrame#DashboardRankContinuation { border-top:1px solid #2A3450; }
+QWidget#TealGoldRoot QLabel#DashboardOptionLabel { font-size:12px; }
+QWidget#TealGoldRoot QLabel#DashboardOptionLabel:disabled { color:#8695B7; }
+QWidget#TealGoldRoot QLineEdit, QWidget#TealGoldRoot QComboBox,
+QWidget#TealGoldRoot QSpinBox, QWidget#TealGoldRoot QDoubleSpinBox {
+    background:#0E1429; border-color:#3B476F; color:#E9EEFF;
+}
+QWidget#TealGoldRoot QLineEdit:focus, QWidget#TealGoldRoot QComboBox:focus, QWidget#TealGoldRoot QAbstractSpinBox:focus {
+    border-color:#82DEFF;
+}
+QWidget#TealGoldRoot QComboBox QAbstractItemView { background:#151D38; color:#EFF2FF; selection-background-color:#393B7F; }
+QWidget#TealGoldRoot QTabBar::tab:selected { background:#322D69; border-color:#988BFA; }
+QWidget#TealGoldRoot QTabWidget#AutomationTabs::pane { border-color:#3F456C; }
+QWidget#TealGoldRoot QPlainTextEdit#RuntimeLog, QWidget#TealGoldRoot QPlainTextEdit#SecondaryLog {
+    color:#D4ECFF; background:#0B1124; border-color:#323C65;
+}
+QWidget#TealGoldRoot QPlainTextEdit:focus { border-color:#8B93FF; }
+QLabel#TgGoldLabel { color:#FFDA8A; }
+QLabel#TgElixirLabel { color:#E5A8FF; }
+QFrame#LineupRow { border-left:3px solid #64E8FA; }
+QFrame#LineupRow[category="HERO"] { border-left:3px solid #FFCC83; }
+QFrame#LineupRow[category="SPELL"] { border-left:3px solid #BC91FF; }
+QWidget#TealGoldRoot QLabel#RoleReady, QWidget#TealGoldRoot QLabel#InstanceStatus[active="true"] { color:#8EFADB; background:#0E313B; }
+QWidget#TealGoldRoot QLabel#PrimaryProfile { background:#10152B; border-color:#42517F; color:#C9C1FF; }
+QWidget#TealGoldRoot QHeaderView::section { background:#222B49; color:#C8D3F4; }
+QWidget#TealGoldRoot QTreeWidget::item:selected { background:#34376F; }
+QWidget#TealGoldRoot QScrollBar::handle { background:#414C75; }
+QWidget#TealGoldRoot QScrollBar::handle:hover { background:#706EB6; }
+QDialog, QMessageBox { background:#10162B; }
+QDialogButtonBox QPushButton:default:focus, QPushButton#TgButton:focus, QFrame#DesktopCommandBar QPushButton:focus {
+    border-color:#B3FCFF;
+}
