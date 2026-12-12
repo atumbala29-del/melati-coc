@@ -8,7 +8,7 @@ Orbit menempatkan navigasi di atas dan kontrol profil di bawah. Tema ini memakai
 
 Pemilih tema berada di kanan bawah pada Orbit dan di atas pemilih bahasa pada [Teal Gold](TEAL_GOLD_SPEC.md#native-previews). Ketika sesi berhenti, pilihan langsung berlaku tanpa membuka ulang aplikasi. Halaman aktif, filter log, Lineup dan profil yang dipilih tetap sama. Memilih tema tidak menjalankan perintah Muat atau Simpan untuk profil.
 
-Aplikasi menyimpan pilihan di `data/global/ui_settings.json` bersama bahasa. Nilai `teal_gold` membuka tema Teal Gold. Instalasi baru dan konfigurasi lama dengan nilai `modern` atau `classic` membuka Orbit. Pengaturan ini berlaku untuk semua profil.
+Aplikasi menyimpan pilihan di `data/global/ui_settings.json` bersama bahasa. Nilai `orbit` membuka Orbit dan `teal_gold` membuka Teal Gold. Instalasi baru dan konfigurasi lama dengan nilai `modern` atau `classic` membuka [Command](COMMAND.md). Pengaturan ini berlaku untuk semua profil.
 
 ## Halaman dan kontrol
 
