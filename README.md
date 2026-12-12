@@ -1,9 +1,10 @@
 # MELATI v1.0.0 — Product Requirements, Progress & Roadmap
 
-**Dokumen utama proyek** | Developer Offline | Status per 12 Desember 2026  
-**Baseline fitur:** [e73b601](https://github.com/atumbala29-del/melati-coc/commit/e73b601340545cc6c7e78662f0b880506cdb2287)
+**Dokumen utama proyek** | Developer Offline | Status per 13 Desember 2026
 
-**Tampilan Teal Gold** · [Pratinjau enam halaman dan dua tampilan ringkas](docs/design/TEAL_GOLD_SPEC.md#native-previews)
+**Baseline fitur** · [182db24](https://github.com/atumbala29-del/melati-coc/commit/182db248bb92c9d7b83458b7936e7439c3ace35d)
+
+**Pratinjau** · [Orbit](docs/design/ORBIT.md) · [Teal Gold](docs/design/TEAL_GOLD_SPEC.md#native-previews)
 
 **Repository:** Private, source only, branch main. Build dan pengujian Windows/MEmu dilakukan di PC lokal.
 
@@ -26,7 +27,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 
 | ID | Requirement | Kondisi source saat ini |
 |---|---|---|
-| FR-01 | Dashboard, profile, bahasa ID/EN, save/load/new/delete dan autosave | Implemented · Teal Gold |
+| FR-01 | Dashboard, profile, bahasa ID/EN, save/load/new/delete dan autosave | Implemented · Orbit dan Teal Gold |
 | FR-02 | Farming, Upgrade + Farm, Rank dan After Rank; dynamic/custom flow dan legacy battle | Implemented |
 | FR-03 | Lineup per profil: troop, hero, spell, jumlah, drag-and-drop, timing | Implemented |
 | FR-04 | Hero Skill trigger FLOW/after spells, jumlah klik dan jeda per hero | Implemented |
@@ -37,7 +38,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 | FR-09 | Dual Instance, start/stop independen, log dan session counters | Implemented |
 | FR-10 | Auto Restart dengan reset setelah battle berhasil; Remember Window Position | Implemented; verifikasi lokal terbaru belum tercatat |
 | FR-11 | Resource OCR Single Pass, cache visual, screenshot ADB efisien | Implemented; benchmark belum tersedia |
-| FR-12 | Redesign seluruh halaman Teal Gold dan kesamaan visual target minimal 98% | Implemented untuk UI (CP-13). Target kemiripan Dashboard belum diukur (CP-12) |
+| FR-12 | Tampilan semua halaman dan pergantian tema tanpa memuat ulang profil | Implemented · Orbit dan Teal Gold. Target kemiripan 98% khusus Dashboard Teal Gold belum diukur (CP-12) |
 
 ### Non-functional requirements
 - Dua runtime tetap terisolasi per device dan profil; Tools global terkunci selama salah satu runtime aktif.
@@ -54,7 +55,7 @@ Melati adalah aplikasi Windows native C++/Qt untuk mengatur otomasi CoC melalui 
 | Lineup | Urutan, asset, qty, hero skill trigger/clicks/delay dan spell delay: per profil |
 | Tools | Automation, worker gate, visual assets, roles, flow, recovery, resolution: global |
 | Runtime | Dua worker independen, menggunakan konfigurasi saat START |
-| UI | Enam halaman memakai Qt Widgets, komponen Teal Gold dan stylesheet bersama. Aset UI terpisah dari template vision pengguna |
+| UI | Enam halaman memakai Qt Widgets dengan dua tema yang berbagi kontrol dan konfigurasi. Aset UI terpisah dari template vision pengguna |
 
 Struktur utama:
 - src/core/ — runtime, battle, OCR, vision, profile, asset dan store konfigurasi.
@@ -82,8 +83,18 @@ Data profil berada di data/profiles.json; konfigurasi Tools di root key global_t
 | CP-09 | Hero Skill repeat count dan inter-click delay per hero | [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85) | Implemented |
 | CP-10 | Konsolidasi README/PRD/roadmap dan builder dokumentasi | [88d2f1f](https://github.com/atumbala29-del/melati-coc/commit/88d2f1f699de2c397e49a937b931b1e15cfd71c0) | Implemented |
 | CP-13 | Teal Gold untuk enam halaman, 12 bagian Tools dan dialog | [e73b601](https://github.com/atumbala29-del/melati-coc/commit/e73b601340545cc6c7e78662f0b880506cdb2287) · [Pratinjau](docs/design/TEAL_GOLD_SPEC.md#native-previews) | Implemented · pengujian Windows masih terbuka |
+| CP-13 · Orbit | Tema alternatif, navigasi horizontal, kontrol profil di bawah dan pilihan tema tersimpan | [182db24](https://github.com/atumbala29-del/melati-coc/commit/182db248bb92c9d7b83458b7936e7439c3ace35d) · [Pratinjau](docs/design/ORBIT.md) | Implemented · pengujian Windows masih terbuka |
 
-### CP-13 · Hasil pengujian UI
+### CP-13 · Orbit
+
+[182db24](https://github.com/atumbala29-del/melati-coc/commit/182db248bb92c9d7b83458b7936e7439c3ace35d) menambahkan tema Orbit pada keenam halaman, 12 bagian Tools dan dialog. Orbit memindahkan navigasi ke atas dan kontrol profil ke bawah. Teal Gold tetap tersedia. Formulir Tambah Aset kini dapat digulir di jendela ringkas. Tidak ada perubahan pada logika otomasi, OCR, ADB, skema profil atau validasi lisensi.
+
+- Build Developer Offline di Linux menggunakan Qt 6.8.2, GCC dan OpenCV 4.10.0. Pengujian mencakup bahasa Indonesia dan Inggris pada 740 × 520 dan 1024 × 740. Orbit diuji dengan skala Qt 100%, 125% dan 150%. Teal Gold diperiksa kembali pada skala 100%.
+- Lulus 23 skrip Python, 1.193 pemeriksaan otomasi dan UI, 85 pemeriksaan scroll dan Wall Flow, tes pembacaan resource dan 91.520 kombinasi urutan Lineup. Uji OCR memakai model Inggris `tessdata_best`.
+- Perpindahan tema mempertahankan halaman aktif, pilihan profil yang belum dimuat, filter log dan susunan Lineup. [Delapan pratinjau Orbit](docs/design/ORBIT.md) memakai data contoh.
+- Pengujian Windows/MSVC, MEmu, monitor fisik dan edisi Public masih terbuka. Orbit memakai desain tersendiri. Perbandingan dengan mockup awal tetap berlaku untuk Teal Gold.
+
+### CP-13 · Hasil pengujian Teal Gold sebelumnya
 
 - Dashboard menyesuaikan susunan kartu dengan lebar jendela. Pengaturan memisahkan koneksi, batas loot, biaya Wall dan waktu battle. Lineup menampilkan jumlah tiap jenis unit, pengaturan skill hero dan jeda spell per baris.
 - Tools mempertahankan 12 tujuan menu dan pengaturan global. Pengelompokan Timing, editor flow, Aset Visual, Recovery dan dialog memakai tema yang sama. Dua nilai radius zoom lama tetap tersimpan tanpa menutupi tab Otomasi.
@@ -93,6 +104,10 @@ Data profil berada di data/profiles.json; konfigurasi Tools di root key global_t
 - Uji Windows/MSVC, MEmu, lisensi edisi Public, DPI monitor fisik dan perbandingan SSIM dengan mockup belum dilakukan. CP-11 dan CP-12 masih terbuka.
 
 ## 4. Panduan fitur saat ini
+
+### Tema
+
+Orbit menjadi tampilan awal untuk instalasi baru dan konfigurasi lama. Saat runtime berhenti, gunakan pemilih tema di kanan bawah Orbit atau di sidebar Teal Gold. Pilihan langsung berlaku dan tersimpan bersama bahasa dalam `data/global/ui_settings.json` untuk semua profil.
 
 ### Dual Instance
 Buka dua MEmu secara manual. Siapkan dua profil berbeda dengan port ADB aktual yang berbeda. Pilih profil utama dan profil kedua melalui Instances (Ctrl+6); START ALL menjadwalkan startup kedua setelah 1,5 detik. STOP ALL juga membatalkan start yang masih antre. Log utama ada di Log, log kedua di Instances. Jangan gunakan dua proses Melati pada device yang sama. Stop kedua runtime sebelum mengubah Tools atau profil/Lineup. Wall total tersimpan per profil; attack counter adalah jumlah battle yang mulai, bukan kemenangan; wall counter berdasarkan perintah pembayaran yang dikirim, bukan konfirmasi server.
@@ -143,6 +158,7 @@ CP-13 dikerjakan lebih awal sesuai prioritas redesign. Penerimaan rilis tetap me
 - [ ] Uji Remember Window Position close/reopen, resize, maximize, minimize, monitor berbeda.
 - [ ] Uji kedua emulator, port berbeda, log/counter independen, START ALL/STOP ALL dan runtime lock.
 - [ ] Uji Custom Pinch pada MEmu yang kompatibel; metode native tetap tersedia.
+- [ ] Uji pergantian tema, profil yang belum dimuat, pemulihan tema setelah restart dan kunci kontrol selama runtime aktif.
 - [ ] Ambil screenshot tiap halaman pada Windows dengan DPI 100/125/150%, ukuran default dan compact. Bandingkan hasilnya dengan referensi.
 - [ ] Rekam baseline dan hasil benchmark resource/soak test; tidak ada regresi yang belum diterima.
 
