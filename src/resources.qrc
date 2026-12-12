@@ -48,4 +48,20 @@
   <qresource prefix="/themes/orbit">
     <file alias="Orbit.qss">themes/Orbit.qss</file>
   </qresource>
+  <qresource prefix="/themes/command">
+    <file alias="Command.qss">themes/Command.qss</file>
+    <file alias="accent.png">resources/themes/command/accent.png</file>
+    <file alias="active.png">resources/themes/command/active.png</file>
+    <file alias="attack.png">resources/themes/command/attack.png</file>
+    <file alias="brand.png">resources/themes/command/brand.png</file>
+    <file alias="crest.png">resources/themes/command/crest.png</file>
+    <file alias="deck.png">resources/themes/command/deck.png</file>
+    <file alias="floor.png">resources/themes/command/floor.png</file>
+    <file alias="icons.png">resources/themes/command/icons.png</file>
+    <file alias="idle.png">resources/themes/command/idle.png</file>
+    <file alias="nav.png">resources/themes/command/nav.png</file>
+    <file alias="rail.png">resources/themes/command/rail.png</file>
+    <file alias="start.png">resources/themes/command/start.png</file>
+    <file alias="stop.png">resources/themes/command/stop.png</file>
+  </qresource>
 </RCC>

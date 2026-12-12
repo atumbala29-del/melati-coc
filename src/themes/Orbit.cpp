@@ -1,9 +1,12 @@
 #include "Orbit.h"
+#include "Command.h"
 #include "../UiLanguage.h"
 
 #include <QFile>
 #include <QHash>
 #include <QLayout>
+#include <QLabel>
+#include <QStyle>
 #include <QPolygonF>
 #include <QPainter>
 #include <QPainterPath>
@@ -154,14 +157,28 @@ Orbit::Banner::Banner(QWidget *parent) : QWidget(parent)
     setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
 }
 
-void Orbit::Banner::applyTheme(bool compact)
+void Orbit::Banner::applyTheme(bool compact, int scale)
 {
     m_orbit=UiLanguage::isOrbit();
+    const bool command = UiLanguage::isCommand();
     const QMargins padding = compact ? QMargins(14,5,12,5) : QMargins(19,12,16,12);
-    layout()->setContentsMargins(m_orbit ? padding : QMargins());
-    setMinimumHeight(m_orbit ? (compact ? 52 : 72) : 0);
+    layout()->setContentsMargins(command ? QMargins(62*scale/100,2,12,12) : m_orbit ? padding : QMargins());
+    const bool small = command && scale<85;
+    if (property("small").toBool()!=small) {
+        setProperty("small",small);
+        for (auto *caption : findChildren<QLabel *>()) {
+            caption->style()->unpolish(caption);
+            caption->style()->polish(caption);
+            caption->updateGeometry();
+        }
+    }
+    for (int i=0; i<layout()->count(); ++i) {
+        if (auto *copy=layout()->itemAt(i)->layout())
+            layout()->setAlignment(copy,command ? Qt::AlignVCenter : Qt::Alignment{});
+    }
+    setMinimumHeight(command ? 110*scale/100 : m_orbit ? (compact ? 52 : 72) : 0);
     if (auto *accent = findChild<QWidget *>("TgHeadingAccent"))
-        accent->setVisible(!m_orbit);
+        accent->setVisible(!m_orbit && !command);
     for (int i=0; i<layout()->count(); ++i) {
         auto *item = layout()->itemAt(i);
         if (item->widget() && item->widget()->objectName()=="TgProfilePill")
@@ -174,6 +191,11 @@ void Orbit::Banner::applyTheme(bool compact)
 
 void Orbit::Banner::paintEvent(QPaintEvent *)
 {
+    if (UiLanguage::isCommand()) {
+        QPainter painter(this);
+        Command::header(painter,rect());
+        return;
+    }
     if (!m_orbit) return;
     const qreal ratio=devicePixelRatioF();
     if (m_backdrop.size()!=size()*ratio || m_backdrop.devicePixelRatio()!=ratio)
@@ -206,6 +228,7 @@ QPixmap Orbit::mark(qreal scale)
 
 QString Orbit::style(QString base)
 {
+    if (UiLanguage::isCommand()) return Command::style(base);
     if (!UiLanguage::isOrbit()) return base;
     QFile overrides(":/themes/orbit/Orbit.qss");
     if (!overrides.open(QIODevice::ReadOnly)) return base;

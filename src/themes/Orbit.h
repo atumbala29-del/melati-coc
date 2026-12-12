@@ -11,7 +11,7 @@ class Banner final : public QWidget
     Q_OBJECT
 public:
     explicit Banner(QWidget *parent = nullptr);
-    void applyTheme(bool compact = false);
+    void applyTheme(bool compact = false, int scale = 100);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

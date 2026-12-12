@@ -1,4 +1,5 @@
 #include "DashboardPage.h"
+#include "../themes/Command.h"
 #include "../widgets/Studio.h"
 #include "../themes/TealGold.h"
 #include "../widgets/ToggleSwitch.h"
@@ -48,7 +49,7 @@ QLabel *makeCaption(const QString &text)
 
 QPushButton *makeModeButton(const QString &text, bool checked = false)
 {
-    auto *button = new QPushButton(text);
+    auto *button = new Command::Button(text);
     button->setObjectName("PillButton");
     button->setCheckable(true);
     button->setChecked(checked);
@@ -118,15 +119,18 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     auto *content = new QWidget;
     content->setObjectName("DashboardV2Content");
-    auto *pageLayout = new QVBoxLayout(content);
-    pageLayout->setContentsMargins(13,12,12,10);
+    auto *surface = new QVBoxLayout(content);
+    m_standardView = new QWidget;
+    auto *pageLayout = new QVBoxLayout(m_standardView);
+    pageLayout->setContentsMargins(0,0,0,0);
     pageLayout->setSpacing(10);
 
     const auto heading = [](QVBoxLayout *layout,const QString &text,const QString &icon) {
         TealGold::section(layout,icon,text);
     };
-    auto *header = TealGold::pageHeader(pageLayout,"Dashboard","Kontrol bot, mode serangan, upgrade, dan otomasi.");
+    auto *header = TealGold::pageHeader(surface,"Dashboard","Kontrol, atur, dan jalankan bot.");
     header->addWidget(TealGold::badge("profile",{},&m_profileBadge),0,Qt::AlignTop);
+    surface->addWidget(m_standardView);
     auto *overview = new TealGold::CardGrid(scrollArea->viewport());
     overview->setSpacing(9);
     auto *game=TealGold::card();
@@ -224,9 +228,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     heroTop->addWidget(m_runtimeStateBadge);
     heroLayout->addLayout(heroTop);
     auto *actions=new QHBoxLayout;actions->setSpacing(9);
-    m_btnRuntimeStart=TealGold::button("MULAI BOT","gold","play");
-    m_btnRuntimeStop=TealGold::button("HENTIKAN","danger","stop");
-    m_btnRuntimeAttack=TealGold::button("SERANG SEKARANG","teal","attack");
+    m_btnRuntimeStart=TealGold::button<Command::Button>("MULAI BOT","gold","play");
+    m_btnRuntimeStop=TealGold::button<Command::Button>("HENTIKAN","danger","stop");
+    m_btnRuntimeAttack=TealGold::button<Command::Button>("SERANG SEKARANG","teal","attack");
     m_btnRuntimeStart->setObjectName("DashStartButton");
     m_btnRuntimeStop->setObjectName("DashStopButton");
     m_btnRuntimeAttack->setObjectName("DashAttackButton");
@@ -247,7 +251,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     connect(m_wallSaveRetryTimer, &QTimer::timeout, this, &DashboardPage::flushPendingWallTotals);
 
     const auto modeButton = [](const QString &name) {
-        auto *button = new QPushButton(name);
+        auto *button = new Command::Button(name);
         button->setObjectName("DashModeButton");
         button->setCheckable(true);
         button->setCursor(Qt::PointingHandCursor);
@@ -358,7 +362,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     auto *advancedCard = makeCard("DashboardSectionCard");
     m_advancedCard = advancedCard;
     auto *advancedLayout = Studio::cardLayout(advancedCard,11);
-    m_advancedButton = new QPushButton(QStringLiteral("PENGATURAN TAMBAHAN   ▾"));
+    m_advancedButton = new Command::Button(QStringLiteral("PENGATURAN TAMBAHAN   ▾"));
     m_advancedButton->setObjectName("DashDisclosure");
     m_advancedButton->setCheckable(true);
     m_advancedButton->setChecked(true);
@@ -423,7 +427,6 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     m_customFlowGrid->setSpacing(4);
     for (int col = 0; col < 3; ++col) m_customFlowGrid->setColumnStretch(col, 1);
     customLayout->addLayout(m_customFlowGrid);
-    pageLayout->addWidget(m_customFlowCard);
 
 #ifdef MELATI_DEVELOPER_OFFLINE
     auto *developerCard = makeCard("DashboardFooterStrip");
@@ -466,7 +469,9 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     pageLayout->addWidget(licenseCard);
 #endif
 
-    pageLayout->addStretch();
+    setupCommandView(surface);
+    surface->addWidget(m_customFlowCard);
+    surface->addStretch();
     scrollArea->setWidget(content);
     rootLayout->addWidget(scrollArea);
 
@@ -494,6 +499,7 @@ DashboardPage::DashboardPage(ProfileManager *profileManager, AssetLibrary *asset
     setRuntimeRunning(false);
     reloadFromProfile();
     refreshCustomFlows();
+    applyAppearance(UiLanguage::isOrbit());
 }
 
 void DashboardPage::setRememberWindowPositionEnabled(bool enabled)
@@ -599,6 +605,7 @@ void DashboardPage::setLicenseState(
     m_licenseStatusLabel->setProperty("active", active);
     m_licenseStatusLabel->style()->unpolish(m_licenseStatusLabel);
     m_licenseStatusLabel->style()->polish(m_licenseStatusLabel);
+    if (UiLanguage::isCommand()) m_licenseStatusLabel->parentWidget()->update();
 
     if (lifetime)
     {
@@ -693,12 +700,16 @@ void DashboardPage::reloadFromProfile()
 
 void DashboardPage::applyAppearance(bool orbit)
 {
+    const bool command = UiLanguage::isCommand();
+    showCommandView(command);
+    m_profileBadge->parentWidget()->setVisible(!command);
+    m_standardView->layout()->setSpacing(orbit ? 8 : 10);
     // The horizontal navigation and dock leave less height for the dashboard.
     for (auto *panel : {m_controlCard,m_modeCard,m_upgradeCard,m_advancedCard})
         panel->layout()->setContentsMargins(orbit ? QMargins(12,8,12,8) : QMargins(11,11,11,11));
     if (auto *body = findChild<QWidget *>("DashboardV2Content")) {
-        body->layout()->setSpacing(orbit ? 8 : 10);
-        body->layout()->setContentsMargins(orbit ? QMargins(13,10,12,8) : QMargins(13,12,12,10));
+        body->layout()->setSpacing(command ? 0 : orbit ? 8 : 10);
+        body->layout()->setContentsMargins(command ? QMargins(16,0,14,2) : orbit ? QMargins(13,10,12,8) : QMargins(13,12,12,10));
     }
     m_modeCard->layout()->setSpacing(orbit ? 5 : 9);
     m_modeCard->setMinimumHeight(orbit ? 146 : 176);
@@ -812,6 +823,7 @@ void DashboardPage::updateRankState()
 
     if (m_rankSettingsCard) m_rankSettingsCard->setVisible(true);
     if (m_upgradeCard) { m_upgradeCard->setVisible(true); m_upgradeCard->setEnabled(showUpgradeTargets); }
+    if (m_commandUpgrade) m_commandUpgrade->setEnabled(showUpgradeTargets);
     if (m_btnAfterFarm) m_btnAfterFarm->setEnabled(rankMode && !m_runtimeRunning);
     if (m_btnAfterUpgrade) m_btnAfterUpgrade->setEnabled(rankMode && !m_runtimeRunning);
 

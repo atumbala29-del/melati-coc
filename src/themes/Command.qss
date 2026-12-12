@@ -1,0 +1,94 @@
+/* Command shares the page editors and dialogs with the other desktop themes. */
+QWidget#TealGoldRoot, QMainWindow, QDialog, QFrame#ContentArea, QWidget#AppBody,
+QWidget#DashboardV2Content, QScrollArea#TgSidebarScroll { background:#000D16; }
+QFrame#TgSidebar {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #02111E,stop:.6 #000A13,stop:1 #011A29);
+    border-right:1px solid #00ACD8;
+}
+QFrame#TgSidebar QFrame#TgCard[runtime="true"] {
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #021929,stop:1 #032335);
+    border:1px solid #157799; border-radius:9px;
+}
+QFrame#TgSidebar QLabel#TgCaption, QFrame#DesktopCommandBar QLabel#ModernTopFieldCaption,
+QFrame#TgSidebar QLabel#CommandNavCaption {
+    color:#9DC5DF; font-size:12px; font-weight:600;
+}
+QFrame#TgSidebar QLabel#CommandNavCaption { padding-left:19px; }
+QFrame#TgSidebar QLabel#StatusReady, QFrame#TgSidebar QLabel#StatusStopped {
+    border:0; color:#B2D6ED; padding:1px; font-size:16px; font-weight:700; background:transparent;
+}
+QFrame#TgSidebar QLabel#StatusReady { color:#00F8AC; }
+QFrame#TgSidebar QFrame#TgCard[active="true"] {
+    border-color:#00D895; background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #00131B,stop:1 #003428);
+}
+QFrame#TgSidebar QFrame#TgCard QLabel#CommandLight {
+    border-radius:7px; border:1px solid #A4D0DF; background:#57768D;
+}
+QFrame#TgSidebar QFrame#TgCard[active="true"] QLabel#CommandLight {
+    border-color:#67FFC8; background:#00E594;
+}
+QFrame#TgSidebar QToolButton#DesktopNavButton {
+    border:0; padding:0; background:transparent; font-size:12px;
+}
+QFrame#DesktopCommandBar {
+    background:transparent; border:0; border-top:1px solid #174964; border-radius:0;
+}
+QFrame#DesktopCommandBar QPushButton, QFrame#DesktopCommandBar QPushButton#LoadSelectedProfileButton {
+    color:#F4F9FF; border:1px solid #456D87; border-radius:7px; font-weight:700; padding:1px;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #113148,stop:1 #020E1A);
+}
+QFrame#DesktopCommandBar QPushButton#SaveActiveProfileButton {
+    color:#FFDD71; border:1px solid #FFD35A;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #483215,stop:1 #191506);
+}
+QFrame#DesktopCommandBar QPushButton#TgButton[variant="danger"] {
+    color:#FFC4C5; border:1px solid #FF5268;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #571720,stop:1 #250711);
+}
+QFrame#DesktopCommandBar[large="true"] QPushButton { font-size:12px; }
+QWidget#TealGoldRoot QFrame#DesktopCommandBar[large="true"] QComboBox { font-size:14px; }
+QFrame#DesktopCommandBar QPushButton:hover:enabled, QFrame#DesktopCommandBar QPushButton:focus { border-color:#00FFE0; }
+QWidget#TealGoldRoot QFrame#DesktopCommandBar QComboBox {
+    color:#ECF8FF; font-weight:600; border:1px solid #416D86;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #0B273C,stop:1 #03101D);
+}
+QWidget#TealGoldRoot QFrame#DesktopCommandBar QComboBox[pending="true"] { border-color:#FFCD66; }
+QWidget#PageBanner QLabel#DashboardHeading {
+    color:white; font-family:"Segoe UI","DejaVu Sans",sans-serif;
+    font-size:34px; font-weight:800; font-style:italic;
+}
+QWidget#PageBanner QLabel#DashboardSubtext { font-size:15px; color:#D0E6F6; }
+QWidget#PageBanner[small="true"] QLabel#DashboardHeading { font-size:24px; }
+QWidget#PageBanner[small="true"] QLabel#DashboardSubtext { font-size:11px; }
+QFrame#Card, QFrame#TgCard, QFrame#ToolsRaisedCard, QFrame#AssetCreateDrawer,
+QFrame#LicenseHero, QFrame#AssetInspector, QFrame#TgCounter, QFrame#DashboardSectionCard {
+    background:qlineargradient(x1:0,y1:0,x2:.2,y2:1,stop:0 #062438,stop:.27 #021522,stop:1 #00101D);
+    border:1px solid #137F9F; border-top-color:#00CBEE; border-radius:7px;
+}
+QFrame#MiniCard, QFrame#LineupRow, QFrame#FlowRow, QFrame#AssetImageTile {
+    background:#051B2A; border-color:#214B65;
+}
+QFrame#MiniCard:hover, QFrame#LineupRow:hover, QFrame#FlowRow:hover { background:#09273C; border-color:#00BAD9; }
+QLabel#TgSection, QLabel#CardTitle { color:#F4FAFF; }
+QLabel#FieldLabel, QLabel#LineupSkillLabel { color:#D3E6F7; }
+QFrame#TgProfilePill { background:#102332; border:1px solid #36839F; }
+QWidget#TealGoldRoot QTabBar::tab:selected {
+    background:#004C48; color:#F4FFFE; border-color:#00F8D4; border-bottom:2px solid #00FFD9;
+}
+QWidget#TealGoldRoot QComboBox:focus, QWidget#TealGoldRoot QLineEdit:focus,
+QWidget#TealGoldRoot QSpinBox:focus, QWidget#TealGoldRoot QDoubleSpinBox:focus { border-color:#04F8CB; }
+QWidget#DashboardV2Content QWidget#CommandDashboard QPushButton {
+    min-height:0; max-height:150px; min-width:0; border:none; padding:0; font-size:10px; background:transparent;
+}
+QWidget#TealGoldRoot QPlainTextEdit#RuntimeLog, QWidget#TealGoldRoot QPlainTextEdit#SecondaryLog {
+    background:#01131F; border:1px solid #1B4B64; color:#D2E9F9;
+}
+QWidget#TealGoldRoot QComboBox#ToolsSectionPicker { background:#032632; border-color:#00D8C5; }
+QFrame#LineupSkillControl, QFrame#AssetPreview, QWidget#TealGoldRoot QLabel#AssetDetailPreview {
+    background:#061B2A; border-color:#165470;
+}
+QWidget#TealGoldRoot QTreeWidget::item:selected { background:#00534E; color:#F1FFFE; }
+QWidget#TealGoldRoot QScrollBar::handle:hover { background:#00A7BC; }
+QStatusBar { border:0; border-image:url(:/themes/command/floor.png) 0 0 0 0 stretch stretch; }
+QStatusBar::item { border:0; }
+QStatusBar QLabel, QStatusBar QLineEdit#ActiveProfileName { color:#B9D7E9; background:transparent; }

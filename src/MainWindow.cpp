@@ -2,6 +2,7 @@
 
 #include "Theme.h"
 #include "themes/TealGold.h"
+#include "themes/Command.h"
 #include <QScrollArea>
 #include "UiLanguage.h"
 #include "widgets/Studio.h"
@@ -654,6 +655,14 @@ MainWindow::MainWindow(QWidget *parent)
                 || normalized == QStringLiteral("MANUAL ATTACK"))
                 displayStatus = UiLanguage::translate(normalized);
 
+            if (m_runtimeCard) {
+                const bool active = normalized!="STOPPED" && normalized!="STOPPING";
+                m_runtimeCard->setProperty("active",active);
+                m_runtimeCard->style()->unpolish(m_runtimeCard);
+                m_runtimeCard->style()->polish(m_runtimeCard);
+                m_runtimeLight->style()->unpolish(m_runtimeLight);
+                m_runtimeLight->style()->polish(m_runtimeLight);
+            }
             const auto statusLabels = findChildren<QLabel *>();
             for (QLabel *runtimeStatusLabel : statusLabels)
             {
@@ -673,7 +682,7 @@ MainWindow::MainWindow(QWidget *parent)
         }
     );
 
-    // Both layouts use the very same buttons, profile editor and page stack.
+    // All layouts use the very same buttons, profile editor and page stack.
     // Changing themes does not reload a profile or create a second runtime.
     auto *top = new QFrame;
     m_orbitBar = top;
@@ -707,7 +716,12 @@ MainWindow::MainWindow(QWidget *parent)
     auto *side = new QVBoxLayout(sidebar);
     side->setContentsMargins(9,12,9,8);
     side->setSpacing(9);
-    auto *brand = new QHBoxLayout;
+    auto *branding = new QWidget;
+    auto *brands = new QVBoxLayout(branding);
+    brands->setContentsMargins(0,0,0,0);
+    m_classicBrand = new QWidget;
+    auto *brand = new QHBoxLayout(m_classicBrand);
+    brand->setContentsMargins(0,0,0,0);
     auto *mark = new QLabel;
     mark->setPixmap(QPixmap(":/themes/teal_gold/branding/mark.png").scaled(34,39,Qt::KeepAspectRatio,Qt::SmoothTransformation));
     brand->addWidget(mark);
@@ -720,19 +734,34 @@ MainWindow::MainWindow(QWidget *parent)
     brandText->addLayout(brandTitle);
     brandText->addWidget(TealGold::label("CoC Automation Center","TgCaption"));
     brand->addLayout(brandText,1);
-    side->addLayout(brand);
+    m_commandBrand = new Command::Brand;
+    brands->addWidget(m_classicBrand);
+    brands->addWidget(m_commandBrand);
+    side->addWidget(branding);
     auto *runtimeCard = TealGold::card();
+    m_runtimeCard = runtimeCard;
+    runtimeCard->setProperty("runtime",true);
+    m_runtimeLight = new QLabel(runtimeCard);
+    m_runtimeLight->setObjectName("CommandLight");
+    m_runtimeLight->setAttribute(Qt::WA_TransparentForMouseEvents);
     auto *runtimeLayout = static_cast<QVBoxLayout *>(runtimeCard->layout());
-    runtimeLayout->addWidget(TealGold::label(QStringLiteral("STATUS RUNTIME"),"TgCaption"));
+    auto *runtimeCaption = TealGold::label(QStringLiteral("STATUS RUNTIME"),"TgCaption");
+    runtimeCaption->setAlignment(Qt::AlignCenter);
+    runtimeLayout->addWidget(runtimeCaption);
     auto *status = Studio::label(QStringLiteral("BERHENTI"),"StatusStopped");
     status->setProperty("runtimeStatus",true);
     status->setAlignment(Qt::AlignCenter);
     status->setWordWrap(true);
     runtimeLayout->addWidget(status);
-    side->addWidget(runtimeCard);
+    auto *runtimeBox = new QWidget;
+    auto *runtimeInset = new QVBoxLayout(runtimeBox);
+    runtimeInset->setContentsMargins(0,0,0,0);
+    runtimeInset->addWidget(runtimeCard);
+    side->addWidget(runtimeBox);
     side->addWidget(m_navigationBar);
     side->addStretch(1);
     auto *castle = new QLabel;
+    m_sidebarArt = castle;
     castle->setProperty("uiLiteral",true);
     castle->setPixmap(QPixmap(":/themes/teal_gold/backgrounds/castle.png").scaledToHeight(46,Qt::SmoothTransformation));
     castle->setAlignment(Qt::AlignCenter);
@@ -1019,12 +1048,14 @@ QWidget *MainWindow::createNavigationBar()
     bar->setObjectName("DesktopNavigation");
     auto *layout=new QVBoxLayout(bar);
     layout->setContentsMargins(0,0,0,0);layout->setSpacing(3);
+    m_navCaption = TealGold::label("NAVIGASI","CommandNavCaption");
+    layout->addWidget(m_navCaption);
     m_navigationGroup=new QButtonGroup(this);
     m_navigationGroup->setExclusive(true);
     const QStringList names={"Dashboard","Pengaturan","Lineup","Tools","Log","Instances"};
     const QStringList icons={"dashboard","settings","lineup","tools","log","instances"};
     for(int i=0;i<names.size();++i) {
-        auto *button=new QToolButton;
+        auto *button=new Command::Navigation;
         button->setObjectName("DesktopNavButton");
         button->setText(names[i]);button->setToolTip(names[i]);button->setAccessibleName(names[i]);
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -1097,7 +1128,9 @@ QWidget *MainWindow::createCommandBar()
     m_themeCombo->setProperty("uiLiteral",true);
     m_themeCombo->addItem(TealGold::icon("position",QColor("#BFA7FF")),"Orbit","orbit");
     m_themeCombo->addItem(TealGold::icon("position",QColor("#E5B94F")),"Teal Gold","teal_gold");
-    m_themeCombo->setCurrentIndex(UiLanguage::isOrbit() ? 0 : 1);
+    m_themeCombo->addItem(TealGold::icon("position",QColor("#00F9D3")),"Command","command");
+    m_themeCombo->setCurrentIndex(m_themeCombo->findData(UiLanguage::isCommand() ? "command"
+        : UiLanguage::isOrbit() ? "orbit" : "teal_gold"));
 
     const auto arrange = [this,layout,profileLayout,languageLabel,autosave,
                           load,save,newButton,deleteButton](bool orbit) {
@@ -1146,10 +1179,11 @@ QWidget *MainWindow::createCommandBar()
             profileLayout->addWidget(m_profileSelectionHint,4,0,1,2);
             profileLayout->setColumnStretch(0,1);
             profileLayout->setColumnStretch(1,1);
-            layout->addWidget(m_themeCombo,0,0);
+            const bool command = m_themeCombo->currentData()=="command";
+            layout->addWidget(m_themeCombo,command ? 3 : 0,0);
             layout->addWidget(languageLabel,1,0);
             layout->addWidget(m_languageCombo,2,0);
-            layout->addWidget(m_profileControls,3,0);
+            layout->addWidget(m_profileControls,command ? 0 : 3,0);
             layout->addWidget(autosave,4,0);
         }
     };
@@ -1169,6 +1203,7 @@ QWidget *MainWindow::createCommandBar()
         setCurrentPage(pages ? pages->currentIndex() : 0);
         dashboardPage->setData(dashboardPage->currentData());
         updateProfileState();
+        if (UiLanguage::isCommand()) update();
     });
     refreshProfileCombo(profileManager ? profileManager->activeProfile() : QString());
     return topBar;
@@ -1193,25 +1228,72 @@ void MainWindow::sizeNavigation()
     const bool orbit = UiLanguage::isOrbit();
     const bool compact = orbit && width()<900;
     const bool shortWindow = orbit && height()<650;
-    const bool showHint = !orbit || width()>=940;
-    const int state = int(orbit) + 2*int(compact) + 4*int(shortWindow) + 8*int(showHint);
+    const bool command = UiLanguage::isCommand();
+    const bool showHint = !command && (!orbit || width()>=940);
+    const int scale = command ? qBound(70,5*qMin(width()*20/1448,height()*20/1051),100) : 0;
+    const int state = int(orbit) + 2*int(compact) + 4*int(shortWindow) + 8*int(showHint) + scale*16;
     if (state==m_navigationState) return;
     m_navigationState=state;
+    const auto px = [scale](int n){return n*scale/100;};
+    m_classicBrand->setVisible(!command);
+    m_commandBrand->setVisible(command);
+    m_commandBrand->setFixedHeight(px(132));
+    m_navCaption->setVisible(command);
+    m_navCaption->setFixedHeight(px(50));
+    m_sidebarScroll->setFixedWidth(command ? qMax(180,px(224)) : 190);
+    m_runtimeLight->setVisible(command);
+    m_runtimeLight->setGeometry(px(14),scale>=85 ? 23 : 18,14,14);
+    m_runtimeCard->setMinimumHeight(command ? px(63) : 0);
+    auto *side = static_cast<QVBoxLayout *>(m_sidebarScroll->widget()->layout());
+    side->setContentsMargins(command ? QMargins(1,1,1,4) : QMargins(9,12,9,8));
+    side->setSpacing(command ? px(10) : 9);
+    m_runtimeCard->parentWidget()->layout()->setContentsMargins(command ? QMargins(px(11),px(4),px(9),0) : QMargins());
+    m_runtimeCard->layout()->setContentsMargins(command ? QMargins(px(30),6,px(13),6) : QMargins(11,11,11,11));
+    m_runtimeCard->layout()->setSpacing(command ? 1 : 6);
+    const bool large = command && scale>=85;
+    if (m_commandBar->property("large").toBool()!=large) {
+        m_commandBar->setProperty("large",large);
+        for (auto *field : m_commandBar->findChildren<QWidget *>()) {
+            field->style()->unpolish(field);
+            field->style()->polish(field);
+            field->updateGeometry();
+        }
+    }
+    m_sidebarArt->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
+    m_sidebarArt->setScaledContents(command);
+    m_sidebarArt->setPixmap(command
+        ? QPixmap(":/themes/command/rail.png").scaled(m_sidebarScroll->width()-4,px(scale<85 ? 60 : 103),Qt::IgnoreAspectRatio,Qt::SmoothTransformation)
+        : QPixmap(":/themes/teal_gold/backgrounds/castle.png").scaledToHeight(46,Qt::SmoothTransformation));
+    statusBar()->setFixedHeight(command ? px(52) : 22);
+    if (command) dashboardPage->fitCommand(scale);
+    for (auto *b : m_profileControls->findChildren<QPushButton *>()) {
+        b->setFixedHeight(command ? px(39) : orbit ? 29 : 27);
+        b->setIconSize(command ? QSize(px(18),px(18)) : QSize(13,13));
+    }
+    for (auto *combo : {profileCombo,m_languageCombo,m_themeCombo})
+        combo->setMinimumHeight(command ? px(38) : 0);
     m_orbitName->setVisible(!compact);
     m_autoSaveCaption->setVisible(showHint);
+    m_commandBar->layout()->setSpacing(command ? px(9) : 6);
+    if (command) {
+        m_profileControls->layout()->setSpacing(px(7));
+        m_commandBar->layout()->setContentsMargins(11,8,9,8);
+    }
     if (orbit) m_commandBar->layout()->setContentsMargins(shortWindow ? QMargins(10,5,10,5) : QMargins(16,8,16,8));
-    for (auto *banner : findChildren<Orbit::Banner *>()) banner->applyTheme(shortWindow);
+    for (auto *banner : findChildren<Orbit::Banner *>()) banner->applyTheme(shortWindow,command ? scale : 100);
     for (auto *button : m_navigationGroup->buttons()) {
         auto *tab = static_cast<QToolButton *>(button);
         tab->setToolButtonStyle(compact ? Qt::ToolButtonTextOnly : Qt::ToolButtonTextBesideIcon);
         tab->setSizePolicy(orbit ? QSizePolicy::Preferred : QSizePolicy::Expanding,QSizePolicy::Fixed);
-        tab->setFixedHeight(orbit ? (shortWindow ? 41 : 51) : 34);
+        tab->setFixedHeight(command ? px(51) : orbit ? (shortWindow ? 41 : 51) : 34);
     }
 }
 
 void MainWindow::applySkin(bool orbit, bool persist)
 {
-    if (persist && !UiLanguage::setSkin(orbit ? UiLanguage::Skin::Orbit : UiLanguage::Skin::TealGold))
+    const auto selected = m_themeCombo->currentData()=="command" ? UiLanguage::Skin::Command
+        : orbit ? UiLanguage::Skin::Orbit : UiLanguage::Skin::TealGold;
+    if (persist && !UiLanguage::setSkin(selected))
         statusBar()->showMessage(UiLanguage::translate(
             "Tema hanya berlaku untuk sesi ini. Pengaturan tidak dapat disimpan."),6000);
 
@@ -1220,7 +1302,17 @@ void MainWindow::applySkin(bool orbit, bool persist)
     auto *root = static_cast<QVBoxLayout *>(centralWidget()->layout());
     auto *nav = static_cast<QBoxLayout *>(m_navigationBar->layout());
     nav->setDirection(orbit ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    nav->setSpacing(orbit ? 2 : 3);
+    nav->setSpacing(UiLanguage::isCommand() ? 1 : orbit ? 2 : 3);
+    for (int i=0;i<m_languageCombo->count();++i)
+        m_languageCombo->setItemIcon(i,UiLanguage::isCommand() ? TealGold::icon("language",QColor("#EDF5F7")) : QIcon{});
+    const QString configTitle=UiLanguage::translate(UiLanguage::isCommand() ? "Konfigurasi" : "Pengaturan");
+    auto *configTab=m_navigationGroup->button(1);
+    configTab->setText(configTitle);
+    configTab->setToolTip(configTitle);
+    configTab->setAccessibleName(configTitle);
+    if (auto *title=configPage->findChild<QLabel *>("DashboardHeading"))
+        title->setText(configTitle);
+    m_profileCaption->setText(UiLanguage::translate(UiLanguage::isCommand() ? "PROFIL & DATA" : "PROFIL"));
     if (orbit) {
         heading->insertWidget(2,m_navigationBar,4);
         root->addWidget(m_commandBar);
@@ -1232,8 +1324,9 @@ void MainWindow::applySkin(bool orbit, bool persist)
     m_commandBar->show();
     m_sidebarScroll->setVisible(!orbit);
     m_orbitBar->setVisible(orbit);
-    sizeNavigation();
     dashboardPage->applyAppearance(orbit);
+    m_navigationState=-1;
+    sizeNavigation();
     QString style=Theme::styleFor(true);
     style.replace("#0B1521","#0B1D24",Qt::CaseInsensitive);
     style.replace("#101E2D","#0D232A",Qt::CaseInsensitive);

@@ -66,6 +66,12 @@ private:
     QComboBox *m_languageCombo = nullptr;
     QComboBox *m_themeCombo = nullptr;
     QScrollArea *m_sidebarScroll = nullptr;
+    QWidget *m_classicBrand = nullptr;
+    QWidget *m_commandBrand = nullptr;
+    QWidget *m_runtimeCard = nullptr;
+    QLabel *m_runtimeLight = nullptr;
+    QLabel *m_navCaption = nullptr;
+    QLabel *m_sidebarArt = nullptr;
     QWidget *m_orbitBar = nullptr;
     QLabel *m_orbitName = nullptr;
     QLabel *m_autoSaveCaption = nullptr;

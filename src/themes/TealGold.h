@@ -203,9 +203,10 @@ inline void dialogHeader(QDialog *dialog, QVBoxLayout *layout, const QString &sy
     }
 }
 
+template<typename Button = QPushButton>
 inline QPushButton *button(const QString &text, const QString &variant,
                            const QString &iconName = {}, QWidget *parent = nullptr) {
-    auto *b = new QPushButton(text,parent);
+    auto *b = new Button(text,parent);
     b->setObjectName(QStringLiteral("TgButton"));
     b->setProperty("variant",variant);
     b->setCursor(Qt::PointingHandCursor);

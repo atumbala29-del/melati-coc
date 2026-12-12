@@ -66,6 +66,8 @@ constexpr std::array kTranslations = {
     Translation{"Klik skill hero","Hero skill clicks"},
     Translation{"Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.","Delay between hero skill clicks; no extra delay after the final click."},
     Translation{"Jeda skill hero","Hero skill delay"},
+    Translation{"Kontrol, atur, dan jalankan bot.","Control, configure, and run the bot."},
+    Translation{"PROFIL & DATA","PROFILE & DATA"},
     Translation{"STATUS RUNTIME","RUNTIME STATUS"},
     Translation{"Simpan otomatis aktif","AUTO-SAVE ON"},
     Translation{"Sesi","Session"},
@@ -682,7 +684,7 @@ constexpr std::array kTranslations = {
 };
 
 UiLanguage::Language g_language = UiLanguage::Language::Indonesian;
-UiLanguage::Skin g_skin = UiLanguage::Skin::Orbit;
+UiLanguage::Skin g_skin = UiLanguage::Skin::Command;
 QString g_settingsPath;
 bool g_applying = false;
 
@@ -709,10 +711,8 @@ bool saveUiSettings()
             ? QStringLiteral("en")
             : QStringLiteral("id");
 
-    root[QStringLiteral("skin")] =
-        g_skin == UiLanguage::Skin::Orbit
-            ? QStringLiteral("orbit")
-            : QStringLiteral("teal_gold");
+    root[QStringLiteral("skin")] = UiLanguage::isCommand() ? QStringLiteral("command")
+        : UiLanguage::isOrbit() ? QStringLiteral("orbit") : QStringLiteral("teal_gold");
 
     QDir().mkpath(
         QFileInfo(g_settingsPath)
@@ -858,7 +858,7 @@ void UiLanguage::initialize(const QString &applicationDirectory)
         QStringLiteral("data/global/ui_settings.json")
     );
 
-    g_skin = Skin::Orbit;
+    g_skin = Skin::Command;
     QFile file(g_settingsPath);
     if (!file.open(QIODevice::ReadOnly))
         return;
@@ -874,8 +874,9 @@ void UiLanguage::initialize(const QString &applicationDirectory)
         : Language::Indonesian;
 
     // Earlier builds always used "modern", regardless of the selected appearance.
-    g_skin = root.value(QStringLiteral("skin")).toString() == QStringLiteral("teal_gold")
-        ? Skin::TealGold : Skin::Orbit;
+    const QString theme = root.value(QStringLiteral("skin")).toString();
+    if (theme == QStringLiteral("teal_gold")) g_skin = Skin::TealGold;
+    if (theme == QStringLiteral("orbit")) g_skin = Skin::Orbit;
 }
 
 void UiLanguage::install(QApplication *application)
@@ -906,6 +907,11 @@ bool UiLanguage::setCurrent(Language language)
 UiLanguage::Skin UiLanguage::skin()
 {
     return g_skin;
+}
+
+bool UiLanguage::isCommand()
+{
+    return g_skin == Skin::Command;
 }
 
 bool UiLanguage::isOrbit()

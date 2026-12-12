@@ -16,7 +16,8 @@ enum class Language
 enum class Skin
 {
     TealGold,
-    Orbit
+    Orbit,
+    Command
 };
 
 void initialize(const QString &applicationDirectory);
@@ -28,6 +29,7 @@ bool setCurrent(Language language);
 
 Skin skin();
 bool isOrbit();
+bool isCommand();
 bool setSkin(Skin skin);
 
 QString translate(const QString &value);

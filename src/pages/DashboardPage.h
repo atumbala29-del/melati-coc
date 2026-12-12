@@ -26,6 +26,7 @@ public:
     void setData(const DashboardData &dashboard);
     void reloadFromProfile();
     void applyAppearance(bool orbit);
+    void fitCommand(int scale);
     void setProfileContext(const QString &name, const ConfigData &config);
     void setRememberWindowPositionEnabled(bool enabled);
     bool rememberWindowPositionEnabled() const;
@@ -59,6 +60,12 @@ signals:
     void rememberWindowPositionChanged(bool enabled);
 
 private:
+    class CommandView;
+    CommandView *m_commandView = nullptr;
+    QWidget *m_standardView = nullptr;
+    QWidget *m_commandUpgrade = nullptr;
+    void setupCommandView(QVBoxLayout *surface);
+    void showCommandView(bool active);
     void updateRankState();
     void saveToProfile();
     void saveSpellDropMode();

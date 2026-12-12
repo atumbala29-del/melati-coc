@@ -32,6 +32,25 @@ void ToggleSwitch::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
 
     const QRectF trackRect(1.0, 2.0, width() - 2.0, height() - 4.0);
+    if (UiLanguage::isCommand()) {
+        if (!isEnabled()) painter.setOpacity(.55);
+        QLinearGradient fill(0,2,0,height()-2);
+        fill.setColorAt(0,isChecked() ? QColor("#00FFCB") : QColor("#0B1F2F"));
+        fill.setColorAt(1,isChecked() ? QColor("#00A77C") : QColor("#1B3243"));
+        const QColor edge = isChecked() ? QColor("#36FFE0") : QColor("#557991");
+        painter.setPen(QPen(hasFocus() ? QColor("#FFDB62") : edge,hasFocus() ? 2 : 1));
+        painter.setBrush(fill);
+        painter.drawRoundedRect(trackRect,trackRect.height()/2,trackRect.height()/2);
+        const int d = height()-8;
+        const int x = isChecked() ? width()-d-4 : 4;
+        QLinearGradient knob(x,4,x+d,d+4);
+        knob.setColorAt(0,isChecked() ? QColor("#FFFFFF") : QColor("#B5C6D5"));
+        knob.setColorAt(1,isChecked() ? QColor("#E0EEF3") : QColor("#7E97AC"));
+        painter.setPen(QColor(0,15,23,112));
+        painter.setBrush(knob);
+        painter.drawEllipse(QRectF(x,4,d,d));
+        return;
+    }
     const bool orbit = UiLanguage::isOrbit();
     const QColor trackColor = isChecked()
         ? QColor(orbit ? "#6261E8" : "#009F91")

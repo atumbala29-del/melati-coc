@@ -396,6 +396,8 @@ void uiAndOcrTests(const QString &out)
           "Zoom reset restores and persists native MEmu defaults");
     page.setRuntimeRunning(true);check(!child<QPushButton>(&page,"AutomationSave")->isEnabled()&&!tabs->isEnabled(),"automation controls locked while running");page.setRuntimeRunning(false);check(tabs->isEnabled(),"automation unlocks after Stop");
     for(int i=0;i<tabs->count();++i){tabs->setCurrentIndex(i);QApplication::processEvents();check(page.width()==590,"automation remains compact");check(page.grab().save(out+QString("/automation_tab_%1.png").arg(i)),"native automation preview saved");for(auto *sc:page.findChildren<QScrollArea *>())if(sc->isVisible())check(sc->horizontalScrollBar()->maximum()==0,"automation fits without horizontal scroll");}
+    check(UiLanguage::isCommand(),"a missing appearance setting selects Command");
+    UiLanguage::setSkin(UiLanguage::Skin::TealGold);
     DashboardPage dashboardPage(&profiles,&assets);dashboardPage.setStyleSheet(Orbit::style(Theme::styleFor(true)+TealGold::stylesheet()));dashboardPage.resize(590,450);dashboardPage.show();QApplication::processEvents();
     bool hasLegacyWallSwitch=false;
     for (auto *toggle : dashboardPage.findChildren<ToggleSwitch *>())
@@ -457,6 +459,49 @@ void uiAndOcrTests(const QString &out)
     check(child<QLabel>(&dashboardPage,"SessionWallCount")->text()==afterLate,
           "single numeric Wall total survives session end and reload");
     check(dashboardPage.grab().save(out+"/dashboard.png"),"dashboard native preview saved");
+    // Exercise the shared native buttons without creating a runtime or opening ADB.
+    int starts=0,stops=0,attacks=0;
+    QObject::connect(&dashboardPage,&DashboardPage::startRuntimeRequested,[&]{++starts;});
+    QObject::connect(&dashboardPage,&DashboardPage::stopRuntimeRequested,[&]{++stops;});
+    QObject::connect(&dashboardPage,&DashboardPage::attackNowRequested,[&]{++attacks;});
+    auto *start=child<QPushButton>(&dashboardPage,"DashStartButton");
+    auto *stop=child<QPushButton>(&dashboardPage,"DashStopButton");
+    auto *attack=child<QPushButton>(&dashboardPage,"DashAttackButton");
+    auto *wall=child<ToggleSwitch>(&dashboardPage,"UpgradeWallToggle");
+    auto *originalParent=start->parentWidget();
+    auto *eventToggle=advancePanel->findChild<ToggleSwitch *>();
+    UiLanguage::setSkin(UiLanguage::Skin::Command);
+    dashboardPage.applyAppearance(false);
+    dashboardPage.fitCommand(70);
+    QApplication::processEvents();
+    auto *deck=child<QWidget>(&dashboardPage,"CommandDashboard");
+    check(deck->isVisible() && deck->isAncestorOf(start) && start->isVisible(),
+          "Command mounts existing actions on the responsive dashboard");
+    advance->click();
+    check(eventToggle && !eventToggle->isVisible(),"Command disclosure closes advanced switches");
+    advance->click();
+    check(eventToggle->isVisible(),"Command disclosure reopens advanced switches");
+    farmOnlyButton->click();
+    check(!wall->isEnabled() && !afterRankUpgrade->isEnabled(),"Command disables upgrade targets for Farm Only");
+    rankButton->click();
+    afterRankUpgrade->click();
+    check(wall->isEnabled() && afterRankUpgrade->isEnabled(),"Command enables upgrade targets after Rank");
+    autoUpgradeButton->click();
+    start->click();
+    dashboardPage.setRuntimeRunning(true);
+    start->click();
+    attack->click();
+    check(!wall->isEnabled() && !rankButton->isEnabled() && stop->isEnabled(),"Command locks runtime options");
+    stop->click();
+    dashboardPage.setRuntimeRunning(false);
+    attack->click();
+    check(starts==1 && stops==1 && attacks==1,"each enabled action sends exactly one signal");
+    check(child<QLabel>(&dashboardPage,"SessionWallCount")->text()==afterLate,"Command preserves session totals");
+    UiLanguage::setSkin(UiLanguage::Skin::TealGold);
+    dashboardPage.applyAppearance(false);
+    check(start->parentWidget()==originalParent && start->isVisible() && !deck->isVisible(),
+          "leaving Command restores the original actions");
+    UiLanguage::setSkin(UiLanguage::Skin::Command);
     UiLanguage::setCurrent(UiLanguage::Language::English);UiLanguage::apply(&page);check(tabs->tabText(0)=="Workers"&&UiLanguage::translate("Upgrade otomatis")=="Automatic upgrades","new UI supports English");
     tabs->setCurrentIndex(5);child<QCheckBox>(&page,"PriceColorAdvanced")->setChecked(true);QApplication::processEvents();
     check(child<QWidget>(&page,"PriceColorSettings")->isVisible(),"advanced price colors expand");
@@ -480,7 +525,7 @@ void uiAndOcrTests(const QString &out)
     auto *active = child<QLineEdit>(&main,"ActiveProfileName");
     const QString original = active->text();
     auto *query = child<QLineEdit>(&main,"LogSearch");
-    check(UiLanguage::isOrbit() && theme->currentData()=="orbit", "Orbit is the initial design");
+    check(UiLanguage::isCommand() && theme->currentData()=="command", "Command is the initial design");
     check(main.findChildren<Orbit::Banner *>().size()==6, "one native heading per page");
     check(profile->count()>=2, "profile switch fixture exists");
     auto select = [&](const QString &skin) {
@@ -501,7 +546,7 @@ void uiAndOcrTests(const QString &out)
     spell.spellDelaySeconds=1.5;
     child<LineupPage>(&main,"LineupPage")->setData({hero,spell});
 
-    for (const QString &skin : QStringList{"orbit","teal_gold"}) {
+    for (const QString &skin : QStringList{"command","orbit","teal_gold"}) {
         select(skin);
         pageLayoutTests(main);
     }
@@ -510,7 +555,7 @@ void uiAndOcrTests(const QString &out)
     profile->setCurrentIndex(profile->currentIndex()==0 ? 1 : 0);
     const QString pending = profile->currentText();
     query->setText("unsaved filter");
-    for (const QString &skin : QStringList{"orbit","teal_gold","orbit"}) {
+    for (const QString &skin : QStringList{"command","orbit","teal_gold","command","teal_gold","orbit"}) {
         select(skin);
         check(main.minimumSizeHint().width()<=740, "compact profile selection fits");
         check(profile->currentText()==pending && active->text()==original && profile->property("pending").toBool(),
@@ -518,7 +563,7 @@ void uiAndOcrTests(const QString &out)
         check(query->text()=="unsaved filter" && child<QWidget>(&main,"InstancesPage")->isVisible(),
               "changing appearance preserves current page and filter");
         UiLanguage::initialize(QCoreApplication::applicationDirPath());
-        check(UiLanguage::isOrbit()==(skin=="orbit") && !UiLanguage::isEnglish(), "appearance and language persist together");
+        check(UiLanguage::isOrbit()==(skin=="orbit") && UiLanguage::isCommand()==(skin=="command") && !UiLanguage::isEnglish(), "appearance and language persist together");
     }
     main.close();
 }
