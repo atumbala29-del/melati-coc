@@ -1,8 +1,8 @@
 # MELATI v1.0.0 — Product Requirements, Progress & Roadmap
 
-**Dokumen utama proyek** | Developer Offline | Status per 13 Desember 2026
+**Dokumen utama proyek** | Developer Offline | Status per 14 Desember 2026
 
-**Baseline fitur** · [778a0dc](https://github.com/atumbala29-del/melati-coc/commit/778a0dc4ad0fe7ccc8f49dc42ba5473d1f6d865a)
+**Baseline fitur** · [05ec09e](https://github.com/atumbala29-del/melati-coc/commit/05ec09e92f3ac23f6cb3247bca41d02cd9691c87)
 
 **Pratinjau** · [Command](docs/design/COMMAND.md) · [Orbit](docs/design/ORBIT.md) · [Teal Gold](docs/design/TEAL_GOLD_SPEC.md#native-previews)
 
@@ -81,6 +81,7 @@ Data profil berada di data/profiles.json; konfigurasi Tools di root key global_t
 | CP-07 | Main Window, sidebar, Dashboard Teal Gold | [1cff733](https://github.com/atumbala29-del/melati-coc/commit/1cff733105571f0b2fbb60b2493b1e04f21122cc), [d879f1d](https://github.com/atumbala29-del/melati-coc/commit/d879f1dfdd17bbf47cbee73d3d09b3479cbb52d1) | Implemented; visual acceptance pending |
 | CP-08 | Remember Window Position: native geometry, startup guard, save sebelum shutdown | [189ba26](https://github.com/atumbala29-del/melati-coc/commit/189ba267ea242fbfe20f33a4caf84cf5b195853a) | Implemented |
 | CP-09 | Hero Skill repeat count dan inter-click delay per hero | [1ad3484](https://github.com/atumbala29-del/melati-coc/commit/1ad3484e13b467870a4cb4a08fcd35d79895bd85) | Implemented |
+| CP-09 · Timing | Klik skill berulang per hero berjalan tanpa menahan spell | [05ec09e](https://github.com/atumbala29-del/melati-coc/commit/05ec09e92f3ac23f6cb3247bca41d02cd9691c87) | Implemented · pengujian MEmu masih terbuka |
 | CP-10 | Konsolidasi README/PRD/roadmap dan builder dokumentasi | [88d2f1f](https://github.com/atumbala29-del/melati-coc/commit/88d2f1f699de2c397e49a937b931b1e15cfd71c0) | Implemented |
 | CP-13 | Teal Gold untuk enam halaman, 12 bagian Tools dan dialog | [e73b601](https://github.com/atumbala29-del/melati-coc/commit/e73b601340545cc6c7e78662f0b880506cdb2287) · [Pratinjau](docs/design/TEAL_GOLD_SPEC.md#native-previews) | Implemented · pengujian Windows masih terbuka |
 | CP-13 · Orbit | Tema alternatif, navigasi horizontal, kontrol profil di bawah dan pilihan tema tersimpan | [182db24](https://github.com/atumbala29-del/melati-coc/commit/182db248bb92c9d7b83458b7936e7439c3ace35d) · [Pratinjau](docs/design/ORBIT.md) | Implemented · pengujian Windows masih terbuka |
@@ -128,7 +129,12 @@ Tools > Automation > Timing > Battle Popup interval scan: 2,0 detik default (0,5
 Legacy Wave timing default: select 250 ms, drop 160 ms, group 300 ms, 4 drop/grup. Konfirmasi ADB tidak membuktikan bahwa aksi diproses game.
 
 ### Hero Skill (Lineup)
-FLOW mengikuti HERO_SKILL/legacy timer, nilai after-spells positif mengikuti jumlah spell yang turun. Klik skill 1–10 (default 1), delay 0–10 detik dengan step 0,1 (default 0,5). Delay hanya di antara klik, bukan setelah klik terakhir. Satu klik tidak menambah delay. Posisi di-resolve sekali per rangkaian; STOP diperiksa sebelum setiap klik, trigger duplikat tidak diputar ulang setelah klik pertama berhasil. Rangkaian dapat menunda tahap flow berikutnya; bukan scheduler paralel.
+
+Klik pertama mengikuti HERO_SKILL di FLOW, timer legacy, atau jumlah spell yang sudah turun jika nilai after-spells positif. Setiap hero memiliki pengaturan 1–10 klik (bawaan 1) dan jeda 0–10 detik dengan langkah 0,1 detik (bawaan 0,5). Profil lama tetap berlaku.
+
+Jeda hanya mengatur klik berikutnya untuk hero yang sama. Spell tetap turun sesuai pengaturan Lineup. Saat jadwal klik tiba, bot menyelesaikan aksi pilih dan turunkan spell serta memprioritaskan popup sebelum mengirim klik. Aksi ADB yang lambat dapat menggeser waktu klik. Bot menghitung jeda berikutnya sejak klik berhasil sehingga klik yang terlambat tidak menumpuk. Pemicu duplikat diabaikan setelah klik pertama berhasil. STOP dan akhir battle membatalkan sisa klik.
+
+**Uji 14 Desember 2026** · Pada simulasi ADB di Linux dengan 3 klik Barbarian berjarak 10 detik setelah spell pertama dan jeda spell 0,5 detik, selang antara spell pertama dan kedua turun dari 20,574 menjadi 0,562 detik. Pada uji 40 spell, klik kedua dan ketiga masuk setelah spell ke-18 dan ke-36. Seluruh 1.750 pemeriksaan otomasi dan UI, 85 pemeriksaan Scroll dan Wall Flow, 91.520 kombinasi Lineup, uji pembacaan resource dan 23 skrip Python lulus. Pengujian OCR memakai model Inggris `tessdata_best`. Pengujian Windows dan MEmu masih terbuka.
 
 ### Zoom
 MEmu Native tetap default. Ctrl+Wheel memilih pusat dari screenshot dan menggunakan mouse Windows. Custom Pinch masih experimental: pilih 4 titik A-start, A-end, B-start, B-end yang bergerak mendekat dan tidak bersilangan, lalu tes satu gesture pada setiap emulator sebelum digunakan. Koordinat relatif; rotasi mapping 0/1/2/3; durasi dan pengulangan configurable. Memerlukan tepat satu touchscreen direct Protocol B dengan dua slot dan input node yang writable via ADB. Tidak mengubah root/permission otomatis; tidak memakai dua swipe biasa. Waktu aktual dapat lebih lama akibat overhead sendevent. Jika tidak kompatibel, pilih metode native secara manual.
@@ -159,7 +165,7 @@ CP-13 dikerjakan lebih awal sesuai prioritas redesign. Penerimaan rilis tetap me
 - [ ] OCR Home/Enemy pada crop aktual: nol valid, angka salah/kosong ditangani sesuai flow.
 - [ ] Uji worker ON/OFF, Wall Add/Remove, pembayaran dan Home cleanup.
 - [ ] Uji Battle Popup OFF/ON, throttle dan priority saat beberapa variant tampil.
-- [ ] Uji Hero Skill 1/2/3 klik, delay berbeda, trigger after-spells dan STOP.
+- [ ] Uji Hero Skill 1/2/3 klik, delay berbeda, trigger after-spells dan STOP. Pastikan spell tetap turun saat Barbarian diklik 3 kali dengan jeda 10 detik di MEmu.
 - [ ] Uji Auto Restart gagal berturut-turut dan reset setelah completed battle.
 - [ ] Uji Remember Window Position close/reopen, resize, maximize, minimize, monitor berbeda.
 - [ ] Uji kedua emulator, port berbeda, log/counter independen, START ALL/STOP ALL dan runtime lock.
