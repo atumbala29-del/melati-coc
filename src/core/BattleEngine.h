@@ -43,6 +43,9 @@ public:
     static QJsonArray defaultAttackFlow();
 
 private:
+#ifdef MELATI_TEST_SOURCE_DIR
+    friend struct HeroSkillTimingFixture;
+#endif
     ProfileManager *m_profileManager = nullptr;
     AssetLibrary *m_assetLibrary = nullptr;
     VisionEngine *m_visionEngine = nullptr;
@@ -81,6 +84,20 @@ private:
     // v22: global spell counter untuk trigger skill hero di tengah row spell.
     int m_spellDropCount = 0;
     QSet<QString> m_heroSkillsActivated;
+
+    // Owned by this battle worker. Repeats are dispatched only between
+    // gestures, never by a second thread that could change the selected slot.
+    struct HeroSkillSequence {
+        QString id;
+        QString reason;
+        QPoint slot;
+        int total;
+        qint64 intervalMs;
+        int sent = 0;
+        qint64 nextMs = 0;
+    };
+    QElapsedTimer m_heroSkillClock;
+    QVector<HeroSkillSequence> m_pendingHeroSkills;
 
     double policy(const char *key) const;
     bool stopped() const;
@@ -140,6 +157,8 @@ private:
     bool deployFlowItem(const QString &assetId, int count, const QString &targetMode, int spread = 25);
 
     void resetHeroSkillTriggers();
+    bool tapHeroSkill(HeroSkillSequence &skill);
+    bool dispatchHeroRepeats();
     void noteSpellDropped();
     bool activateHeroNow(const QString &assetId, const QString &reason);
     bool activateFlowHero(const QString &assetId);

@@ -1,4 +1,5 @@
 #include "../src/core/AutomationConfig.h"
+#include "../src/core/BattleEngine.h"
 #include "../src/core/ZoomStep.h"
 #include "../src/core/CustomPinch.h"
 #include "../src/core/UpgradeRunner.h"
@@ -68,6 +69,99 @@ struct Fake {
         hooks.visible=[this](const QString &,double wait)->std::optional<bool>{if(!captureOk)return std::nullopt;return wait==0?initialBusy:verified;};
     }
 };
+// Use this test executable as a local command sink. No emulator or real ADB
+// connection is needed. The engine still executes the normal gesture paths.
+struct HeroSkillTimingFixture {
+    static void run()
+    {
+        ConfigData config;
+        config.adbPath = QCoreApplication::applicationFilePath();
+        config.port = 21503;
+        LineupItem king, queen, spell;
+        king.assetId = "Barbarian";
+        king.type = "HERO";
+        king.heroSkillAfterSpells = 1;
+        king.heroSkillClicks = 3;
+        king.heroSkillDelaySeconds = 10.0;
+        queen.assetId = "Queen";
+        queen.type = "HERO";
+        queen.heroSkillClicks = 2;
+        queen.heroSkillDelaySeconds = 0.1;
+        spell.assetId = "spell";
+        spell.type = "SPELL";
+        spell.qty = 3;
+        spell.spellDelaySeconds = 0.0;
+
+        ProfileManager profiles;
+        profiles.setSessionOverride(config,{}, {king,queen,spell});
+        std::atomic_bool stop{false};
+        QStringList events;
+        BattleEngine engine(&profiles,nullptr,nullptr,&stop,[&](const QString &line) {
+            if (line.contains("[SPELL COUNT]")) events << "spell";
+            if (line.contains("] click ")) events << (line.contains("Barbarian") ? "king" : "queen");
+        },{});
+        engine.m_battleRunning = true;
+        engine.m_lineupPositions = {{0,{130,810}},{1,{200,810}},{2,{260,810}}};
+        engine.resetHeroSkillTriggers();
+        check(engine.deploySpellPacedAtomic(2,3),"legacy row finishes with repeats pending");
+        check(events == QStringList{"spell","king","spell","spell"},
+              "the second and third spells do not wait for two ten-second intervals");
+        check(engine.m_pendingHeroSkills.size()==1 && engine.m_pendingHeroSkills.first().intervalMs==10000,
+              "one queue entry retains the configured ten seconds");
+        check(engine.activateFlowHero("Barbarian") && events.size()==4,
+              "a flow step does not duplicate an after-spell trigger");
+        check(engine.activateFlowHero("Queen") && engine.battleSleepInterruptible(.35),
+              "a second hero can activate and repeat during a flow wait");
+        check(events.mid(4)==QStringList{"queen","queen"} && engine.m_pendingHeroSkills.size()==1,
+              "the shorter interval runs independently of the first hero");
+
+        // Simulate a slow gesture spanning multiple deadlines without sleeping 20s.
+        engine.m_pendingHeroSkills.first().nextMs = -20000;
+        check(engine.dispatchHeroRepeats() && engine.dispatchHeroRepeats() &&
+              events.size()==7 && events.last()=="king" && engine.m_pendingHeroSkills.size()==1 &&
+              engine.m_pendingHeroSkills.first().nextMs>=10000,
+              "late service sends one tap and starts a fresh interval without a burst");
+        engine.m_pendingHeroSkills.first().nextMs = 0;
+        check(engine.dispatchHeroRepeats() && engine.m_pendingHeroSkills.isEmpty() &&
+              events.count("king")==3, "three successful taps finish the sequence");
+
+        engine.resetHeroSkillTriggers();
+        events.clear();
+        check(engine.deployFlowItem("spell",2,"BASE_CENTER") &&
+              events==QStringList{"spell","king","spell"}, "base-center flow continues immediately");
+        stop = true;
+        check(!engine.dispatchHeroRepeats() && engine.m_pendingHeroSkills.isEmpty() && events.size()==3,
+              "STOP discards pending taps");
+        stop = false;
+        engine.resetHeroSkillTriggers();
+        events.clear();
+        check(engine.deployFlowSpell(2,2) && events==QStringList{"spell","king","spell"},
+              "path-center flow continues immediately");
+        engine.resetHeroSkillTriggers();
+        check(engine.m_pendingHeroSkills.isEmpty() && engine.m_heroSkillsActivated.isEmpty() &&
+              engine.m_spellDropCount==0, "new battle clears triggers and previous repeats");
+
+        king.heroSkillAfterSpells = 0;
+        king.heroSkillDelaySeconds = 0;
+        queen.heroSkillClicks = 1;
+        profiles.setSessionOverride(config,{}, {king,queen,spell});
+        events.clear();
+        check(engine.activateHeroNow("Barbarian","LEGACY TIMER") &&
+              engine.activateFlowHero("Queen") && engine.battleSleepInterruptible(.15) &&
+              events.count("king")==3 && events.count("queen")==1 && engine.m_pendingHeroSkills.isEmpty(),
+              "zero-delay repeats and single-click heroes remain bounded");
+
+        engine.resetHeroSkillTriggers();
+        events.clear();
+        check(engine.activateFlowHero("Barbarian"),"first tap accepted before simulated ADB failure");
+        config.port = 21504;
+        profiles.setSessionOverride(config,{}, {king,queen,spell});
+        check(engine.dispatchHeroRepeats() && engine.m_pendingHeroSkills.isEmpty() &&
+              engine.activateFlowHero("Barbarian") && events.size()==1,
+              "failed repeat is cancelled without replaying the first tap");
+    }
+};
+
 void coreTests()
 {
     for(const auto &v:QStringList{"6/6","1/6","2/5","5/5","1/1"," 2 / 6 \n"})check(AutomationConfig::parseWorkerCount(v).ready(),"positive available count accepted");
@@ -761,8 +855,13 @@ void upgradePriceTests(const QString &out)
 
 int main(int argc,char **argv)
 {
+    if (argc>1 && QByteArray(argv[1])=="-s") {
+        return argc>=7 && QByteArray(argv[2])=="127.0.0.1:21503" &&
+               QByteArray(argv[3])=="shell" && QByteArray(argv[4])=="input" &&
+               (QByteArray(argv[5])=="tap" || QByteArray(argv[5])=="swipe") ? 0 : 1;
+    }
     QApplication app(argc,argv);app.setStyle("Fusion");QTemporaryDir temp;UiLanguage::initialize(temp.path());UiLanguage::install(&app);app.setPalette(Theme::palette());
     const QString out=argc>1?QString::fromLocal8Bit(argv[1]):temp.path()+"/preview";QDir().mkpath(out);
-    try{coreTests();uiAndOcrTests(out);upgradePriceTests(out);std::cout<<"PASS "<<checks<<" automation checks\n";return 0;}
+    try{coreTests();HeroSkillTimingFixture::run();uiAndOcrTests(out);upgradePriceTests(out);std::cout<<"PASS "<<checks<<" automation checks\n";return 0;}
     catch(const std::exception &e){std::cerr<<"FAIL after "<<checks<<": "<<e.what()<<"\n";return 1;}
 }

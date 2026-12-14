@@ -1075,7 +1075,7 @@ bool BattleEngine::deployFlowSpell(
                 return false;
 
             if (
-                !handleBattlePopups()
+                !handleBattlePopups() || !dispatchHeroRepeats()
             )
             {
                 return false;
@@ -1214,7 +1214,7 @@ bool BattleEngine::deployFlowSpell(
             return false;
 
         if (
-            !handleBattlePopups()
+            !handleBattlePopups() || !dispatchHeroRepeats()
         )
         {
             return false;
@@ -1438,7 +1438,7 @@ bool BattleEngine::deployFlowItem(
                 return false;
 
             if (
-                !handleBattlePopups()
+                !handleBattlePopups() || !dispatchHeroRepeats()
             )
             {
                 return false;
@@ -1510,7 +1510,7 @@ bool BattleEngine::deployFlowItem(
     }
 
     if (
-        !handleBattlePopups()
+        !handleBattlePopups() || !dispatchHeroRepeats()
     )
     {
         return false;
@@ -1592,6 +1592,53 @@ bool BattleEngine::deployFlowItem(
 void BattleEngine::resetHeroSkillTriggers() {
     m_spellDropCount=0;
     m_heroSkillsActivated.clear();
+    m_pendingHeroSkills.clear();
+    m_heroSkillClock.start();
+}
+
+bool BattleEngine::tapHeroSkill(HeroSkillSequence &skill)
+{
+    if (stopped() || !m_battleRunning) return false;
+    if (!adbClick(skill.slot.x(), skill.slot.y())) {
+        log(QString("   [HERO SKILL] %1: ADB click %2/%3 failed. Sequence stopped.")
+            .arg(skill.id).arg(skill.sent + 1).arg(skill.total));
+        return false;
+    }
+
+    // A partial sequence must never be replayed by another trigger.
+    ++skill.sent;
+    if (skill.sent == 1) m_heroSkillsActivated.insert(skill.id);
+    // Measure from the successful tap, so a slow gesture or popup cannot
+    // cause several overdue clicks to be sent back-to-back.
+    skill.nextMs = m_heroSkillClock.elapsed() + skill.intervalMs;
+    log(QString("   ✦ [HERO SKILL] %1 @ (%2, %3) [%4] click %5/%6")
+        .arg(skill.id).arg(skill.slot.x()).arg(skill.slot.y())
+        .arg(skill.reason).arg(skill.sent).arg(skill.total));
+    return true;
+}
+
+bool BattleEngine::dispatchHeroRepeats()
+{
+    if (stopped() || !m_battleRunning) {
+        m_pendingHeroSkills.clear();
+        return !stopped();
+    }
+    if (m_handlingBattlePopup || m_pendingHeroSkills.isEmpty()) return true;
+
+    // Each hero has an independent deadline. A failed repeat cancels only
+    // that hero's remaining clicks, not the spell row or other heroes.
+    for (qsizetype i = 0; i < m_pendingHeroSkills.size(); ) {
+        auto &skill = m_pendingHeroSkills[i];
+        if (m_heroSkillClock.elapsed() >= skill.nextMs) {
+            if (!tapHeroSkill(skill) || skill.sent == skill.total) {
+                m_pendingHeroSkills.removeAt(i);
+                if (stopped()) return false;
+                continue;
+            }
+        }
+        ++i;
+    }
+    return !stopped();
 }
 
 bool BattleEngine::activateHeroNow(const QString &assetId,const QString &reason) {
@@ -1611,24 +1658,12 @@ bool BattleEngine::activateHeroNow(const QString &assetId,const QString &reason)
     const auto &hero = lineup[idx];
     const int clicks = qBound(1, hero.heroSkillClicks, 10);
     const double delay = qBound(0.0, hero.heroSkillDelaySeconds, 10.0);
-    bool ok=false;auto p=resolveLineupPosition(idx,false,&ok);if(!ok)return false;
-    for (int click = 0; click < clicks; ++click) {
-        if (stopped()) return false;
-        if (!adbClick(p.x(),p.y())) {
-            log(QString("   [HERO SKILL] %1: ADB click %2/%3 failed; sequence stopped.")
-                .arg(id).arg(click+1).arg(clicks));
-            return false;
-        }
-        // Mark on the first successful tap. A partial sequence must not be
-        // replayed by a later spell or HERO_SKILL trigger.
-        m_heroSkillsActivated.insert(id);
-        log(QString("   ✦ [HERO SKILL] %1 @ (%2, %3) [%4] click %5/%6")
-            .arg(id).arg(p.x()).arg(p.y()).arg(reason).arg(click+1).arg(clicks));
-        // Reuse the existing throttled watcher and elapsed-time wait.
-        // Single-tap profiles incur no new delay or popup scan.
-        if (click + 1 < clicks && delay > 0.0 && !battleSleepInterruptible(delay))
-            return false;
-    }
+    bool ok = false;
+    const QPoint slot = resolveLineupPosition(idx, false, &ok);
+    if (!ok) return false;
+    HeroSkillSequence skill{id, reason, slot, clicks, qRound64(delay * 1000.0)};
+    if (!tapHeroSkill(skill)) return false;
+    if (clicks > 1) m_pendingHeroSkills.append(skill);
     return !stopped();
 }
 
@@ -1799,9 +1834,16 @@ bool BattleEngine::battleSleepInterruptible(double seconds)
     while (elapsed.elapsed() < total) {
         if (stopped()) return false;
         if (m_battleRunning && !handleBattlePopups()) return false;
+        if (!dispatchHeroRepeats()) return false;
         const qint64 remaining = total - elapsed.elapsed();
         if (remaining <= 0) break;
-        const qint64 chunk = std::min<qint64>(250, remaining);
+        qint64 chunk = std::min<qint64>(250, remaining);
+        if (!m_handlingBattlePopup && !m_pendingHeroSkills.isEmpty()) {
+            const qint64 now = m_heroSkillClock.elapsed();
+            for (const auto &skill : std::as_const(m_pendingHeroSkills))
+                chunk = std::min(chunk, skill.nextMs - now);
+            if (chunk <= 0) continue;
+        }
         if (!sleepInterruptible(chunk / 1000.0)) return false;
     }
     // Do not add one last blocking scan after the requested wait has expired.
@@ -1809,6 +1851,7 @@ bool BattleEngine::battleSleepInterruptible(double seconds)
 }
 
 bool BattleEngine::surrenderBattle() {
+    m_pendingHeroSkills.clear();
     log("   [FLOW] Mencari End Battle / Surrender...");QString e;auto screen=m_visionEngine->captureScreenshot(&e);
     if(!screen.isNull()&&m_assetLibrary&&!m_assetLibrary->assetsForRole("end_confirm").isEmpty()){auto c=detectRoleOnImage("end_confirm",screen);if(c.found){adbClick(c.x,c.y);log(QString("   🖼️ [VISION] End Battle Confirm Button @ (%1, %2) score=%3").arg(c.x).arg(c.y).arg(c.score,0,'f',3));sleepInterruptible(2);m_battleRunning=false;return true;}}
     QString selectedRole;VisionMatch selected;
@@ -2050,7 +2093,19 @@ void BattleEngine::runEventAfterReturnHome() {
         }
     }
 }
-bool BattleEngine::returnHomeAfterBattle(double delay) { if(!sleepInterruptible(delay))return false;if(clickRole("return_home",true,5,.5)){log("   -> Loading Home...");if(!sleepInterruptible(policy("home_wait")))return false;runEventAfterReturnHome();return true;}log("   ❌ Return Home tidak ditemukan. Tidak ada fallback koordinat.");return false; }
+bool BattleEngine::returnHomeAfterBattle(double delay)
+{
+    m_pendingHeroSkills.clear();
+    if (!sleepInterruptible(delay)) return false;
+    if (clickRole("return_home",true,5,.5)) {
+        log("   -> Loading Home...");
+        if (!sleepInterruptible(policy("home_wait"))) return false;
+        runEventAfterReturnHome();
+        return true;
+    }
+    log("   ❌ Return Home tidak ditemukan. Tidak ada fallback koordinat.");
+    return false;
+}
 
 bool BattleEngine::runDynamicAttack(
     const QJsonArray &flow
@@ -2429,7 +2484,7 @@ bool BattleEngine::runDynamicAttack(
         if (
             m_battleRunning
             &&
-            !handleBattlePopups()
+            (!handleBattlePopups() || !dispatchHeroRepeats())
         )
         {
             return false;
@@ -2504,7 +2559,7 @@ bool BattleEngine::deploySpellPacedAtomic(
                 return false;
 
             if (
-                !handleBattlePopups()
+                !handleBattlePopups() || !dispatchHeroRepeats()
             )
             {
                 return false;
@@ -2647,7 +2702,7 @@ bool BattleEngine::deploySpellPacedAtomic(
             return false;
 
         if (
-            !handleBattlePopups()
+            !handleBattlePopups() || !dispatchHeroRepeats()
         )
         {
             return false;
@@ -3172,9 +3227,11 @@ bool BattleEngine::runBattle(
 
     // Count a battle cycle when it starts, independently of its result.
     if (!stopped() && m_battleStarted) m_battleStarted();
-    return flow.isEmpty()
+    const bool result = flow.isEmpty()
         ? runLegacyAttack()
-        : runDynamicAttack(
-            flow
-        );
+        : runDynamicAttack(flow);
+    // Includes STOP and all early returns from either battle path.
+    m_pendingHeroSkills.clear();
+    m_battleRunning = false;
+    return result;
 }

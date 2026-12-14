@@ -64,7 +64,7 @@ constexpr std::array kTranslations = {
     Translation{"Jeda","Delay"},
     Translation{"Jumlah total klik skill hero pada satu trigger.","Total hero skill clicks per trigger."},
     Translation{"Klik skill hero","Hero skill clicks"},
-    Translation{"Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.","Delay between hero skill clicks; no extra delay after the final click."},
+    Translation{"Jeda hanya berlaku antar klik skill hero. Spell tetap mengikuti jedanya sendiri.","Only hero skill clicks use this delay. Spells keep their own timing."},
     Translation{"Jeda skill hero","Hero skill delay"},
     Translation{"Kontrol, atur, dan jalankan bot.","Control, configure, and run the bot."},
     Translation{"PROFIL & DATA","PROFILE & DATA"},

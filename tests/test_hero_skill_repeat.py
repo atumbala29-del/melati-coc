@@ -17,11 +17,21 @@ assert 'heroDelaySpin->setEnabled(heroClicksSpin->value()>1)' in ui
 assert 'qBound(1, hero.heroSkillClicks, 10)' in activate
 assert 'qBound(0.0, hero.heroSkillDelaySeconds, 10.0)' in activate
 assert activate.count('resolveLineupPosition(')==1
-assert 'for (int click = 0; click < clicks; ++click)' in activate
-assert 'if (stopped()) return false;' in activate
-assert activate.index('if (!adbClick(') < activate.index('m_heroSkillsActivated.insert(id);')
-assert 'click + 1 < clicks && delay > 0.0 && !battleSleepInterruptible(delay)' in activate
+tap=battle.split('bool BattleEngine::tapHeroSkill(',1)[1].split('bool BattleEngine::dispatchHeroRepeats()',1)[0]
+dispatch=battle.split('bool BattleEngine::dispatchHeroRepeats()',1)[1].split('bool BattleEngine::activateHeroNow(',1)[0]
+wait=battle.split('bool BattleEngine::battleSleepInterruptible(',1)[1].split('bool BattleEngine::surrenderBattle()',1)[0]
+atomic=battle.split('bool BattleEngine::adbAtomicSelectAndDrop(',1)[1].split('bool BattleEngine::adbExecuteChain(',1)[0]
 assert 'm_heroSkillsActivated.contains(id)' in activate
+assert 'tapHeroSkill(skill)' in activate and 'if (clicks > 1) m_pendingHeroSkills.append(skill)' in activate
+assert 'stopped()' in tap and tap.index('if (!adbClick(') < tap.index('m_heroSkillsActivated.insert(skill.id)')
+assert 'skill.nextMs = m_heroSkillClock.elapsed() + skill.intervalMs;' in tap
+assert 'm_heroSkillClock.elapsed() >= skill.nextMs' in dispatch
+assert 'm_pendingHeroSkills.removeAt(i)' in dispatch
+for body in (activate, tap, dispatch):
+    assert not any(block in body for block in ('battleSleepInterruptible(', 'sleepInterruptible(', 'QTimer', 'QThread', 'std::thread'))
+assert 'dispatchHeroRepeats' not in atomic
+assert wait.index('!handleBattlePopups()') < wait.index('!dispatchHeroRepeats()')
+assert 'skill.nextMs - now' in wait
 assert 'activateHeroNow(item.assetId' in battle and '"LEGACY TIMER"' in battle
-assert 'm_heroSkillsActivated.clear();' in battle
-print('PASS: per-hero settings, legacy defaults, shared trigger path, bounded repeat, interruptible inter-click wait and duplicate guard')
+assert 'm_heroSkillsActivated.clear();' in battle and 'm_pendingHeroSkills.clear();' in battle
+print('PASS: nonblocking hero repeats, trigger guards, per-hero timing and atomic spell gestures')

@@ -1235,7 +1235,7 @@ void LineupPage::renderRows()
             heroDelaySpin->setSuffix(" s");
             heroDelaySpin->setFixedWidth(76);
             heroDelaySpin->setFixedHeight(27);
-            heroDelaySpin->setToolTip(UiLanguage::translate(QStringLiteral("Jeda antar klik skill hero; tidak ada jeda tambahan setelah klik terakhir.")));
+            heroDelaySpin->setToolTip(UiLanguage::translate(QStringLiteral("Jeda hanya berlaku antar klik skill hero. Spell tetap mengikuti jedanya sendiri.")));
             heroDelaySpin->setAccessibleName(UiLanguage::translate(QStringLiteral("Jeda skill hero")));
             heroDelaySpin->setEnabled(heroClicksSpin->value()>1);
             delayRow->addWidget(delayLabel,1);
